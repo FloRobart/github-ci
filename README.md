@@ -62,6 +62,23 @@ Les détails (règles, calcul de version, réglages du dépôt) sont dans [gitfl
 
 ## Installer dans un projet
 
+**En une commande**, depuis ce dépôt cloné, avec [GitHub CLI](https://cli.github.com/) connecté (`gh auth login`) et `jq` installés :
+
+```bash
+scripts/init-repository.sh <type> <dépôt> --project-directory <dossier du projet>
+```
+
+Le script fait les étapes 3 à 7 du [guide](GUIDE.md), dans le même ordre : il crée le dépôt s'il n'existe pas, règle les pull requests et les Actions, demande les secrets du type (`GITFLOW_TOKEN`, Docker Hub, signature Android, stores…), copie le bon `ci.yml` dans le projet, attend qu'il soit poussé sur `main`, crée `dev`, puis importe les rulesets. Il vérifie aussi que le nom du dépôt a le suffixe attendu par la détection du type. Il peut être relancé à tout moment : les réglages et les rulesets sont réappliqués, les secrets déjà définis ne sont remplacés que sur demande.
+
+- `--help` liste les types : `nodejs-api`, `nodejs-lib`, `astro`, `extension`, `flutter-app`, `flutter-lib`, `database`, `debian`.
+- `--dry-run` montre ce qu'il ferait, sans rien modifier.
+- `--type-ci` donne le `ci.yml` qui appelle directement la CI du type, avec son ruleset.
+- Sans `--project-directory`, il affiche la commande `cp` à lancer depuis le projet.
+
+Il ne fait jamais de commit ni de push : il affiche les commandes git à lancer, puis attend.
+
+**À la main** :
+
 1. Copier [auto/example/ci.yml](auto/example/ci.yml) dans le projet, sous `.github/workflows/ci.yml` : voir [auto/README.md](auto/README.md).
 2. Suivre les prérequis du README du type : [Node.js](nodejs/README.md), [Astro](astro/README.md), [Flutter](flutter/README.md), [Extension](extension/README.md), [Database](database/README.md) ou [Debian](debian/README.md).
 3. Faire les réglages du dépôt, une fois par projet : [gitflow/README.md → Installer dans un projet](gitflow/README.md#installer-dans-un-projet).
@@ -88,6 +105,10 @@ gitflow/
 └── rulesets/               Protections de branches à importer dans chaque projet
 auto/ · nodejs/ · astro/ · flutter/ · extension/ · database/ · debian/
 └── example/                Fichiers à copier dans un projet
+scripts/                    Outils lancés à la main, depuis ce dépôt cloné
+├── init-repository.sh      Configure un nouveau dépôt de projet : réglages, secrets, ci.yml, dev, rulesets
+├── init-repository/        Ses parties, une par domaine
+└── set-dockerhub-username.sh  Le secret DOCKERHUB_USERNAME sur plusieurs dépôts à la fois
 archive/                    Anciennes versions, conservées pour mémoire
 ```
 
@@ -119,7 +140,7 @@ actionlint .github/workflows/*.yml ./*/example/ci.yml
 
 [self-tests.yml](.github/workflows/self-tests.yml) lance ces trois contrôles sur chaque pull request de ce dépôt et sur `main`. Il n'a pas de `workflow_call` : les projets qui importent Github-ci ne le lancent jamais. Il teste le code de la pull request elle-même, jamais la version `@main`.
 
-Ne sont pas couverts : l'enchaînement réel des workflows réutilisables appelés par un projet, les scripts qui passent par l'API GitHub (`open-pull-request.sh`, `create-github-release.sh`), ceux qui passent par Docker ou lintian (`run-in-docker-image.sh`, `install-and-remove-debian-package.sh`, `build-flutter-linux-bundle.sh`, `check-debian-package.sh`) et les envois aux stores (Google Play, pub.dev, Chrome Web Store, addons.mozilla.org). Seul un vrai projet de test les vérifie.
+Ne sont pas couverts : l'enchaînement réel des workflows réutilisables appelés par un projet, les scripts qui passent par l'API GitHub (`open-pull-request.sh`, `create-github-release.sh`, `scripts/init-repository.sh`), ceux qui passent par Docker ou lintian (`run-in-docker-image.sh`, `install-and-remove-debian-package.sh`, `build-flutter-linux-bundle.sh`, `check-debian-package.sh`) et les envois aux stores (Google Play, pub.dev, Chrome Web Store, addons.mozilla.org). Seul un vrai projet de test les vérifie.
 
 ## Séparer en plusieurs dépôts plus tard
 
