@@ -470,6 +470,7 @@ jobs:
         working-directory: ${{ env.BUILD_DIRECTORY }}
         env:
           SIGNED: ${{ steps.publications.outputs.signed }}
+          ANDROID_CMDLINE_TOOLS_VERSION: '19.0'
         run: |
           read -r -a build_options <<< "${BUILD_OPTIONS}"
           read -r -a pub_get_options <<< "${PUB_GET_OPTIONS}"
@@ -486,7 +487,15 @@ jobs:
             exit 0
           fi
 
+          # Flutter checks the AAB with apkanalyzer, missing from the F-Droid image: without it,
+          # the build fails with "failed to strip debug symbols". It is removed right after, so
+          # that the F-Droid check below runs with the SDK of F-Droid.
+          sdkmanager "cmdline-tools;${ANDROID_CMDLINE_TOOLS_VERSION}"
+
           flutter build appbundle "${build_options[@]}"
+
+          rm -rf "${ANDROID_HOME:?}/cmdline-tools"
+
           cp build/app/outputs/bundle/release/app-release.aab "${release_assets_directory}/${RELEASE_FILE_NAME}.aab"
 
       # The SHA-256 of the signing certificate is the value of AllowedAPKSigningKeys in the
