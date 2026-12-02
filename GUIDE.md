@@ -6,6 +6,8 @@ L'ordre compte : les fichiers sont poussés **avant** de protéger les branches,
 
 > Durée : environ 15 minutes pour un dépôt simple (étapes 1 à 7), plus le temps des stores si tu publies sur Google Play, pub.dev, Chrome ou Firefox.
 
+> **Raccourci** : `scripts/init-repository.sh <type> <dépôt> --project-directory <dossier du projet>` fait les étapes 3 à 7 à ta place, dans cet ordre (voir [README.md → Installer dans un projet](README.md#installer-dans-un-projet)). Ce guide reste la référence pour comprendre chaque réglage, et pour les étapes 1, 2, 8, 9 et 10.
+
 ---
 
 ## Sommaire
