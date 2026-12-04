@@ -6,7 +6,7 @@ name: Gitflow publish release
 #   Release candidate from dev   →  branch release/vX.Y.Z, version written in its files,
 #                                   pull request towards main, pre-release
 #   Other release candidate      →  version written in the files of the branch when needed, pre-release
-#   Final version (main)         →  release, pull request main → dev (back-merge)
+#   Final version (main)         →  release, pull request main → dev (back-merge) with auto-merge
 #
 # The version files (package.json, package-lock.json, pubspec.yaml, DEBIAN/control) get the final version
 # "X.Y.Z" on the release or hotfix branch, so main carries it once the branch is merged.
@@ -138,6 +138,16 @@ jobs:
           PULL_REQUEST_BODY: |
             Ramène dans `dev` ce qui a été publié sur `main` (release ou hotfix).
 
+            Auto-merge activé : GitHub la merge tout seul dès que les vérifications passent.
+
             ⚠️ À merger avec **Create a merge commit** : `dev` et `main` doivent garder un historique commun.
         run: |
           open-pull-request.sh main dev "chore(release): back-merge ${TAG} into dev" "${PULL_REQUEST_BODY}"
+
+      # GitHub merges the back-merge by itself once its checks pass: nothing to approve by hand.
+      # A conflict or a failed check still waits for a fix.
+      - name: Enable auto-merge on the back-merge pull request
+        if: inputs.kind == 'final'
+        env:
+          GH_TOKEN: ${{ secrets.GITFLOW_TOKEN || github.token }}
+        run: enable-back-merge-auto-merge.sh
