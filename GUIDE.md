@@ -519,8 +519,8 @@ git commit -am "docs: test the CI" && git push -u origin feature/test-ci
 2. Résultat attendu :
    - une release `vX.Y.Z` dans **Releases** ;
    - l'image / le paquet / les fichiers publiés ;
-   - une pull request de back-merge `main` → `dev`.
-3. Merger cette pull request de back-merge.
+   - une pull request de back-merge `main` → `dev`, avec l'auto-merge activé.
+3. Attendre que GitHub merge tout seul cette pull request de back-merge, une fois ses vérifications passées. En cas de conflit ou de vérification en échec, la corriger puis la merger.
 
 ✅ **C'est terminé** : le dépôt est entièrement branché sur la CI. Le fonctionnement au quotidien est décrit dans [gitflow/README.md → Au quotidien](gitflow/README.md#au-quotidien).
 
@@ -537,7 +537,8 @@ git commit -am "docs: test the CI" && git push -u origin feature/test-ci
 | « Projet non reconnu » / « Type de projet ambigu » | Revoir le nom du dépôt et les fichiers à la racine (étape 1). |
 | « Installation impossible » / « Bibliothèques manquantes » (paquet Debian) | Il manque un paquet dans `Depends` de `DEBIAN/control`, ou un script `postinst` échoue : voir [debian/README.md → Le job qualité](debian/README.md#le-job-qualité). |
 | Job **Quality** en échec sur un script npm | Ajouter le script manquant dans `package.json` (étape 2). |
-| « main non mergée dans dev » | Merger d'abord la PR de back-merge `main` → `dev`. |
+| « main non mergée dans dev » | La PR de back-merge `main` → `dev` n'est pas encore mergée : attendre son auto-merge, ou corriger ce qui la bloque (conflit, vérification en échec). |
+| PR de back-merge non mergée toute seule | L'auto-merge n'a pas pu être activé (avertissement dans le run) : cocher **Allow auto-merge** (étape 4.1), puis merger la PR à la main. |
 | La CI ne trouve pas `FloRobart/github-ci` | Dépôt Github-ci privé non partagé (étape 0.1). |
 | Un store ou Docker Hub est « ignoré » | Le secret correspondant manque ou est mal nommé (étape 6). |
 

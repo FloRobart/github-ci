@@ -182,10 +182,10 @@ Si le `Dockerfile` utilise `FROM dhi.io/…`, ajouter aussi `DOCKERHUB_USERNAME`
 2. **Préparer une version** : bouton sur `dev`. La branche `release/vX.Y.Z` et sa pull request sont créées, avec l'image `X.Y.Z-rc.1` à essayer.
 3. **Corriger si besoin** : pousser sur `release/vX.Y.Z`, puis bouton sur cette branche pour obtenir `rc.2`.
 4. **Publier** : merger la pull request de release dans `main`.
-5. **Resynchroniser** : merger la pull request de back-merge `main` → `dev`.
+5. **Resynchroniser** : la pull request de back-merge `main` → `dev` se merge toute seule (auto-merge) dès que ses vérifications passent. Il ne faut intervenir qu'en cas de conflit ou de vérification en échec.
 6. **Déployer** à la main sur le serveur, avec l'image `X.Y.Z`.
 
-Pour un **hotfix** : créer `hotfix/description` depuis `main`, corriger avec des commits `fix: …`, bouton sur la branche (release candidate et version écrite dans les fichiers), puis pull request vers `main`. Le merge publie la version corrective et ouvre le back-merge.
+Pour un **hotfix** : créer `hotfix/description` depuis `main`, corriger avec des commits `fix: …`, bouton sur la branche (release candidate et version écrite dans les fichiers), puis pull request vers `main`. Le merge publie la version corrective et ouvre le back-merge, qui se merge tout seul.
 
 Si une publication échoue en cours de route, relancer le run (**Re-run failed jobs**) : chaque étape reprend là où elle s'était arrêtée sans rien dupliquer.
 
@@ -200,7 +200,7 @@ Ils sont dans [.github/workflows](../.github/workflows) à la racine du dépôt,
 | [gitflow-checks.yml](../.github/workflows/gitflow-checks.yml) | Pull request : règles de branches, messages de commit, version d'une release, fichiers de version |
 | [gitflow-prepare-release.yml](../.github/workflows/gitflow-prepare-release.yml) | Bouton ou merge sur `main` : décide quoi publier (version, tag, branche à créer, application, librairie, extension, migrations ou paquet Debian). N'écrit rien. |
 | [gitflow-docker-image.yml](../.github/workflows/gitflow-docker-image.yml) | Construit l'image d'une application une fois et la pousse sur GHCR et Docker Hub |
-| [gitflow-publish-release.yml](../.github/workflows/gitflow-publish-release.yml) | Version écrite dans les fichiers, branche de release et sa pull request, tag et GitHub Release, back-merge |
+| [gitflow-publish-release.yml](../.github/workflows/gitflow-publish-release.yml) | Version écrite dans les fichiers, branche de release et sa pull request, tag et GitHub Release, back-merge avec auto-merge |
 
 Ordre d'appel par une CI de type : `gitflow-checks` en parallèle de la qualité sur une pull request, sinon qualité → `prepare-release` → builds → `publish-release`. Rien n'est tagué ni publié sur GitHub tant que tous les builds n'ont pas réussi.
 
@@ -233,6 +233,7 @@ Ordre d'appel par une CI de type : `gitflow-checks` en parallèle de la qualité
 | [commit-version-files.sh](scripts/commit-version-files.sh) | Pousse la version écrite sur une branche de release ou de hotfix, en créant la branche si besoin |
 | [check-version-files.sh](scripts/check-version-files.sh) | Les fichiers de version portent la version attendue |
 | [open-pull-request.sh](scripts/open-pull-request.sh) | Ouvre une pull request si elle n'existe pas encore et si sa branche cible existe |
+| [enable-back-merge-auto-merge.sh](scripts/enable-back-merge-auto-merge.sh) | Active l'auto-merge sur la pull request de back-merge `main` → `dev` |
 | [create-github-release.sh](scripts/create-github-release.sh) | Tag et GitHub Release |
 
 Tests : `gitflow/tests/run-tests.sh`.
@@ -243,7 +244,8 @@ Tests : `gitflow/tests/run-tests.sh`.
 |---|---|
 | Pull request bloquée sur « Expected — Waiting for status to be reported » | Pull request ouverte par la CI sans `GITFLOW_TOKEN` : la fermer puis la rouvrir. Sinon, vérifier que le job du `ci.yml` du projet s'appelle bien `ci`, et que le ruleset importé correspond au `ci.yml` : `protected-branches.json` pour `auto.yml`, `protected-branches-type-ci.json` pour une CI de type. |
 | « Message de commit invalide » | Corriger les messages avec `git rebase -i`, puis `git push --force-with-lease`. Un revert fait depuis l'interface de GitHub (« Revert "…" ») est refusé : écrire `revert: …`. |
-| « main non mergée dans dev » | Merger la pull request de back-merge `main` → `dev` avant de relancer le bouton. |
+| « main non mergée dans dev » | La pull request de back-merge `main` → `dev` n'est pas encore mergée : attendre son auto-merge, ou corriger ce qui la bloque, puis relancer le bouton. |
+| Pull request de back-merge non mergée toute seule | L'auto-merge n'a pas pu être activé (avertissement dans le run) : cocher **Allow auto-merge** dans Settings → General, puis la merger à la main. Si `main` modifie des fichiers de `.github/workflows/`, `GITFLOW_TOKEN` doit aussi avoir la permission **Workflows**. |
 | « Release déjà en cours » | Publier ou abandonner la release en cours. |
 | « Rien à publier » | Aucun commit depuis la dernière version. |
 | « Fichiers de version en retard » | La branche vers `main` n'a pas la version dans ses fichiers : lancer le bouton dessus, ou les mettre à jour à la main. Arrive après un hotfix sans bouton, ou une branche de release créée à la main. |
