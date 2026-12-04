@@ -8,6 +8,8 @@ L'ordre compte : les fichiers sont poussés **avant** de protéger les branches,
 
 > **Raccourci** : `scripts/init-repository.sh <type> <dépôt> --project-directory <dossier du projet>` fait les étapes 3 à 7 à ta place, dans cet ordre (voir [README.md → Installer dans un projet](README.md#installer-dans-un-projet)). Ce guide reste la référence pour comprendre chaque réglage, et pour les étapes 1, 2, 8, 9 et 10.
 
+> **Projet gitflow seul** (rien à construire ni à publier) : `scripts/init-repository.sh gitflow <dépôt> --project-directory <dossier du projet>`. Voir [gitflow/README.md → Projet gitflow seul](gitflow/README.md#projet-gitflow-seul).
+
 ---
 
 ## Sommaire

@@ -75,7 +75,7 @@ Dépôt :
 
 Options :
   --project-directory <dossier>  Copie ci.yml dans <dossier>/${CI_FILE_PATH}
-  --type-ci                      ci.yml qui appelle directement la CI du type, au lieu de auto.yml
+  --type-ci                      ci.yml qui appelle directement la CI du type, au lieu de auto.yml (sauf gitflow)
   --public                       Crée le dépôt en public (privé par défaut)
   --skip-secrets                 Ne demande aucun secret
   --dry-run                      Affiche ce qui serait fait, sans rien modifier
@@ -84,6 +84,7 @@ Options :
 Exemples :
   ${script_name} nodejs-api econoris-api --project-directory ~/projets/econoris-api
   ${script_name} --dry-run flutter-app floraccess-app
+  ${script_name} gitflow documentations --project-directory ~/projets/documentations
 EOF
 }
 
@@ -119,6 +120,13 @@ parse_arguments() {
 
     PROJECT_TYPE="${positional_arguments[0]}"
     REPOSITORY_ARGUMENT="${positional_arguments[1]}"
+}
+
+# A "gitflow only" project has no type CI to call directly.
+check_options_fit_project_type() {
+    if is_gitflow_only_type "${PROJECT_TYPE}" && [ "${USE_TYPE_CI}" = true ]; then
+        stop_with_error "--type-ci ne s'applique pas au type gitflow : il n'a pas de CI de type, son ci.yml appelle directement les workflows gitflow."
+    fi
 }
 
 # Stops when the option is not followed by its value.
@@ -191,7 +199,12 @@ print_plan() {
 print_final_reminders() {
     print_step 'Reste à faire à la main'
     print_type_reminders "${PROJECT_TYPE}"
-    print_info 'Projet qui a déjà une version : créer son tag vX.Y.Z sur main (GUIDE.md, étape 8).'
+
+    # A "gitflow only" project never publishes a version: its tags do not matter.
+    if ! is_gitflow_only_type "${PROJECT_TYPE}"; then
+        print_info 'Projet qui a déjà une version : créer son tag vX.Y.Z sur main (GUIDE.md, étape 8).'
+    fi
+
     print_info 'Dependabot, si utilisé : target-branch dev et prefix chore(deps) (GUIDE.md, étape 9).'
     print_info "Tester toute la chaîne : ${DOCUMENTATION_URL}/GUIDE.md (étape 10)."
 }
@@ -229,6 +242,7 @@ main() {
 
     parse_arguments "$@"
     check_project_type_is_known "${PROJECT_TYPE}"
+    check_options_fit_project_type
     resolve_project_directory
     check_required_tools
     resolve_repository

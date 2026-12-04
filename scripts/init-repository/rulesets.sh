@@ -7,22 +7,36 @@
 
 readonly RULESETS_DIRECTORY="${GITHUB_CI_DIRECTORY}/gitflow/rulesets"
 
+# Every protected branches ruleset: only one of them fits a repository.
+readonly PROTECTED_BRANCHES_RULESET_FILES=(
+    "${RULESETS_DIRECTORY}/protected-branches.json"
+    "${RULESETS_DIRECTORY}/protected-branches-type-ci.json"
+    "${RULESETS_DIRECTORY}/protected-branches-gitflow-only.json"
+)
+
 configure_rulesets() {
     print_step 'Protections de branches (Settings → Rules → Rulesets)'
 
-    apply_ruleset "$(protected_branches_ruleset_file "${USE_TYPE_CI}")"
+    local protected_branches_ruleset
+    protected_branches_ruleset=$(protected_branches_ruleset_file)
+
+    apply_ruleset "${protected_branches_ruleset}"
     apply_ruleset "${RULESETS_DIRECTORY}/branch-names.json"
-    warn_about_other_protected_branches_ruleset
+    warn_about_other_protected_branches_rulesets "${protected_branches_ruleset}"
 }
 
-# The checks are named "ci / Project / …" when ci.yml calls auto.yml, and "ci / …" when
-# it calls a type CI directly: each naming has its own ruleset.
+# The names of the checks depend on what ci.yml calls, and each naming has its own ruleset:
 #
-# Usage: protected_branches_ruleset_file <"true" when ci.yml calls a type CI directly>
+#   auto.yml                         →  "ci / Project / …"  protected-branches.json
+#   a type CI directly (--type-ci)   →  "ci / …"            protected-branches-type-ci.json
+#   gitflow-checks.yml (gitflow)     →  "ci / Checks"       protected-branches-gitflow-only.json
 protected_branches_ruleset_file() {
-    local calls_type_ci="$1"
+    if is_gitflow_only_type "${PROJECT_TYPE}"; then
+        echo "${RULESETS_DIRECTORY}/protected-branches-gitflow-only.json"
+        return 0
+    fi
 
-    if [ "${calls_type_ci}" = true ]; then
+    if [ "${USE_TYPE_CI}" = true ]; then
         echo "${RULESETS_DIRECTORY}/protected-branches-type-ci.json"
         return 0
     fi
@@ -62,22 +76,23 @@ explain_ruleset_failure() {
     print_info 'Sur un compte GitHub Free, les rulesets ne marchent que sur un dépôt public : le rendre public, ou passer à GitHub Pro.'
 }
 
-# Both protected branches rulesets together would wait for checks that never come: only
-# one of the two namings exists.
-warn_about_other_protected_branches_ruleset() {
-    local other_ruleset_file
-    other_ruleset_file=$(protected_branches_ruleset_file true)
+# Two protected branches rulesets together would wait for checks that never come: only
+# one of the namings exists. The other ones are never deleted by the script.
+warn_about_other_protected_branches_rulesets() {
+    local applied_ruleset_file="$1"
 
-    if [ "${USE_TYPE_CI}" = true ]; then
-        other_ruleset_file=$(protected_branches_ruleset_file false)
-    fi
+    local ruleset_file ruleset_name
+    for ruleset_file in "${PROTECTED_BRANCHES_RULESET_FILES[@]}"; do
+        if [ "${ruleset_file}" = "${applied_ruleset_file}" ]; then
+            continue
+        fi
 
-    local other_ruleset_name
-    other_ruleset_name=$(read_ruleset_name "${other_ruleset_file}")
+        ruleset_name=$(read_ruleset_name "${ruleset_file}")
 
-    if [ -z "$(find_ruleset_id "${other_ruleset_name}")" ]; then
-        return 0
-    fi
+        if [ -z "$(find_ruleset_id "${ruleset_name}")" ]; then
+            continue
+        fi
 
-    print_warning "Le ruleset « ${other_ruleset_name} » existe aussi : il attend des vérifications qui ne viendront jamais. Le supprimer dans Settings → Rules → Rulesets."
+        print_warning "Le ruleset « ${ruleset_name} » existe aussi : il attend des vérifications qui ne viendront jamais. Le supprimer dans Settings → Rules → Rulesets."
+    done
 }

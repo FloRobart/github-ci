@@ -70,7 +70,7 @@ scripts/init-repository.sh <type> <dépôt> --project-directory <dossier du proj
 
 Le script fait les étapes 3 à 7 du [guide](GUIDE.md), dans le même ordre : il crée le dépôt s'il n'existe pas, règle les pull requests et les Actions, demande les secrets du type (`GITFLOW_TOKEN`, Docker Hub, signature Android, stores…), copie le bon `ci.yml` dans le projet, attend qu'il soit poussé sur `main`, crée `dev`, puis importe les rulesets. Il vérifie aussi que le nom du dépôt a le suffixe attendu par la détection du type. Il peut être relancé à tout moment : les réglages et les rulesets sont réappliqués, les secrets déjà définis ne sont remplacés que sur demande.
 
-- `--help` liste les types : `nodejs-api`, `nodejs-lib`, `astro`, `extension`, `flutter-app`, `flutter-lib`, `database`, `debian`.
+- `--help` liste les types : `nodejs-api`, `nodejs-lib`, `astro`, `extension`, `flutter-app`, `flutter-lib`, `database`, `debian`, et `gitflow` pour un projet qui ne construit et ne publie rien (voir [gitflow/README.md → Projet gitflow seul](gitflow/README.md#projet-gitflow-seul)).
 - `--dry-run` montre ce qu'il ferait, sans rien modifier.
 - `--type-ci` donne le `ci.yml` qui appelle directement la CI du type, avec son ruleset.
 - Sans `--project-directory`, il affiche la commande `cp` à lancer depuis le projet.
@@ -91,7 +91,8 @@ Il ne fait jamais de commit ni de push : il affiche les commandes git à lancer,
 ├── gitflow-checks.yml           ┐
 ├── gitflow-prepare-release.yml  │ appartiennent à gitflow/
 ├── gitflow-docker-image.yml     │
-├── gitflow-publish-release.yml  ┘
+├── gitflow-publish-release.yml  │
+├── gitflow-release-branch.yml   ┘
 ├── nodejs.yml                   → appartient à nodejs/
 ├── astro.yml                    → appartient à astro/
 ├── flutter.yml                  → appartient à flutter/
@@ -102,7 +103,8 @@ Il ne fait jamais de commit ni de push : il affiche les commandes git à lancer,
 gitflow/
 ├── scripts/                La logique du git flow, la détection du type et la construction des paquets Debian, en bash, testables en local
 ├── tests/                  Tests des scripts
-└── rulesets/               Protections de branches à importer dans chaque projet
+├── rulesets/               Protections de branches à importer dans chaque projet
+└── example/                ci.yml d'un projet gitflow seul, qui ne construit et ne publie rien
 auto/ · nodejs/ · astro/ · flutter/ · extension/ · database/ · debian/
 └── example/                Fichiers à copier dans un projet
 scripts/                    Outils lancés à la main, depuis ce dépôt cloné

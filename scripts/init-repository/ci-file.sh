@@ -13,8 +13,13 @@ readonly CI_FILE_PATH='.github/workflows/ci.yml'
 #=========#
 
 # The same ci.yml for every project, that detects its type. With --type-ci, the one that
-# calls the CI of the type directly.
+# calls the CI of the type directly. A "gitflow only" project has its own.
 ci_file_source() {
+    if is_gitflow_only_type "${PROJECT_TYPE}"; then
+        echo "${GITHUB_CI_DIRECTORY}/gitflow/example/ci.yml"
+        return 0
+    fi
+
     if [ "${USE_TYPE_CI}" = true ]; then
         echo "${GITHUB_CI_DIRECTORY}/$(type_ci_folder "${PROJECT_TYPE}")/example/ci.yml"
         return 0
@@ -71,12 +76,37 @@ ensure_ci_file_is_on_main() {
 
     if file_exists_on_branch main "${CI_FILE_PATH}"; then
         print_success "${CI_FILE_PATH} est sur main."
+        warn_when_gitflow_only_ci_file_is_outdated_on_main
         return 0
     fi
 
     print_warning "${CI_FILE_PATH} n'est pas encore sur main. Depuis le dossier du projet :"
     print_push_to_main_commands
     wait_until_ci_file_is_on_branch main
+}
+
+# An existing "gitflow only" project may still have the older ci.yml, without the button
+# on dev. Its new ci.yml cannot be pushed on main directly: it goes through the gitflow,
+# with a release branch created by hand this one time. The script does not wait for it.
+warn_when_gitflow_only_ci_file_is_outdated_on_main() {
+    if ! is_gitflow_only_type "${PROJECT_TYPE}"; then
+        return 0
+    fi
+
+    local ci_file_on_main
+    ci_file_on_main=$(read_file_on_branch main "${CI_FILE_PATH}")
+
+    if [ "${ci_file_on_main}" = "$(cat "$(ci_file_source)")" ]; then
+        return 0
+    fi
+
+    print_warning "Le ${CI_FILE_PATH} de main diffère du modèle : le bouton Run workflow sur dev n'y est peut-être pas encore."
+    print_info "Pour l'y amener, une seule fois : mettre le nouveau ${CI_FILE_PATH} sur dev (feature/* → dev), puis depuis le dossier du projet :"
+    print_commands \
+        'git fetch origin' \
+        'git switch --create release/v1.0.0 origin/dev' \
+        'git push -u origin release/v1.0.0'
+    print_info 'Ouvrir ensuite la pull request release/v1.0.0 → main et la merger. Le bouton fait la suite.'
 }
 
 print_push_to_main_commands() {

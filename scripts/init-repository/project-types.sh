@@ -6,7 +6,7 @@
 # A type is finer than a type CI: "nodejs-api" and "nodejs-lib" both run nodejs.yml, but
 # need neither the same repository name nor the same secrets.
 
-readonly PROJECT_TYPES=(nodejs-api nodejs-lib astro extension flutter-app flutter-lib database debian)
+readonly PROJECT_TYPES=(nodejs-api nodejs-lib astro extension flutter-app flutter-lib database debian gitflow)
 
 #=======#
 # Types #
@@ -24,7 +24,16 @@ describe_project_type() {
         flutter-lib) echo 'Librairie Flutter, publiée sur pub.dev (nom en -lib)' ;;
         database) echo 'Migrations de base de données dbmate, en image Docker (nom en -database)' ;;
         debian) echo 'Paquet Debian .deb (DEBIAN/control)' ;;
+        gitflow) echo 'Gitflow seul : rien à construire ni à publier (documentation, configuration…)' ;;
     esac
+}
+
+# A "gitflow only" project has no type CI: its ci.yml calls the gitflow workflows directly,
+# and its checks have their own ruleset. See gitflow/README.md → "Projet gitflow seul".
+is_gitflow_only_type() {
+    local project_type="$1"
+
+    [ "${project_type}" = gitflow ]
 }
 
 check_project_type_is_known() {
@@ -62,7 +71,7 @@ secret_groups_of_type() {
         extension) echo 'chrome_web_store firefox' ;;
         flutter-app) echo 'android_signing google_play f_droid docker_hub' ;;
         flutter-lib) echo 'pub_dev' ;;
-        debian) echo '' ;;
+        debian | gitflow) echo '' ;;
     esac
 }
 
@@ -133,6 +142,11 @@ print_type_reminders() {
 
     local type_folder
     type_folder=$(type_ci_folder "${project_type}")
+
+    if is_gitflow_only_type "${project_type}"; then
+        print_info "Projet gitflow seul : bouton Run workflow sur dev pour créer release/v1.0.0 et sa pull request vers main. Voir ${DOCUMENTATION_URL}/gitflow/README.md#projet-gitflow-seul"
+        return 0
+    fi
 
     print_info "Prérequis du code (scripts npm, Dockerfile, tests…) : ${DOCUMENTATION_URL}/${type_folder}/README.md"
 

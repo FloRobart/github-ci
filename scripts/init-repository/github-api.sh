@@ -100,6 +100,19 @@ file_exists_on_branch() {
     gh api "repos/${REPOSITORY_FULL_NAME}/contents/${file_path}?ref=${branch}" --silent > /dev/null 2>&1
 }
 
+# Prints the content of a file on a branch, or nothing when it cannot be read.
+read_file_on_branch() {
+    local branch="$1"
+    local file_path="$2"
+
+    if [ "${REPOSITORY_EXISTS}" = false ]; then
+        return 0
+    fi
+
+    gh api "repos/${REPOSITORY_FULL_NAME}/contents/${file_path}?ref=${branch}" \
+        --header 'Accept: application/vnd.github.raw' 2> /dev/null || true
+}
+
 create_branch_from() {
     local source_branch="$1"
     local new_branch="$2"
