@@ -1,0 +1,89 @@
+name: Gitflow release branch
+
+# Reusable workflow (owner: gitflow/): the button of a "gitflow only" project, a project
+# that follows the gitflow without building nor publishing anything (no type CI).
+#
+#   Button on dev  →  branch release/vX.Y.Z created from dev, version written in its files,
+#                     pull request towards main
+#
+# Nothing is tagged nor published: the release branch only keeps the same flow as the
+# other projects, so dev reaches main the same way everywhere. Without any version tag,
+# the version is always 1.0.0. See gitflow/scripts/plan-release-branch.sh.
+#
+# Every step accepts to run twice, so a failed run can simply be re-run.
+#
+# GITFLOW_TOKEN is an optional personal access token, passed with "secrets: inherit".
+# GitHub starts no workflow on a pull request opened with the default token: without it,
+# the checks of the release pull request must be started by closing and reopening it.
+
+on:
+  workflow_call:
+
+# Two clicks on the button wait for each other, instead of creating the branch twice.
+concurrency:
+  group: release-branch-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-branch:
+    name: Release branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      # The whole history, every branch and every tag are needed to compute the version.
+      # The credentials are kept: a later step pushes the release branch.
+      - name: Checkout the full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITFLOW_TOKEN || github.token }}
+          persist-credentials: true
+
+      - name: Load the gitflow scripts
+        uses: FloRobart/github-ci/gitflow/scripts@main
+
+      - name: Plan the release branch
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: plan-release-branch.sh >> "${GITHUB_OUTPUT}"
+
+      # Same step as the other projects: the version files that exist (package.json…)
+      # get the version, so the version check of the release pull request passes.
+      - name: Create the release branch
+        env:
+          RELEASE_BRANCH: ${{ steps.plan.outputs.release-branch }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: commit-version-files.sh "${RELEASE_BRANCH}" "${VERSION}" > /dev/null
+
+      - name: Open the release pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITFLOW_TOKEN || github.token }}
+          RELEASE_BRANCH: ${{ steps.plan.outputs.release-branch }}
+          PULL_REQUEST_BODY: |
+            Release préparée depuis `dev`.
+
+            - Un correctif se pousse directement sur cette branche.
+            - Le merge de cette pull request amène `dev` sur `main`. Rien n'est publié : projet gitflow seul.
+        run: |
+          final_version_tag="${RELEASE_BRANCH#release/}"
+          open-pull-request.sh "${RELEASE_BRANCH}" main "chore(release): ${final_version_tag}" "${PULL_REQUEST_BODY}"
+
+      - name: Report the release branch
+        env:
+          RELEASE_BRANCH: ${{ steps.plan.outputs.release-branch }}
+        run: |
+          {
+            echo "### 🚀 ${RELEASE_BRANCH}"
+            echo
+            echo "Branche \`${RELEASE_BRANCH}\` créée depuis \`dev\`, avec sa pull request vers \`main\`."
+          } >> "${GITHUB_STEP_SUMMARY}"

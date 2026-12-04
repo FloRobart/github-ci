@@ -2,7 +2,7 @@
 
 La partie commune à tous les types de projets : règles du git flow, calcul de version, image Docker, GitHub Release et back-merge.
 
-Un projet n'utilise jamais ce dossier directement. Il passe par [auto](../auto/README.md), qui choisit la CI de son type ([nodejs](../nodejs/README.md), [astro](../astro/README.md), [flutter](../flutter/README.md), [extension](../extension/README.md), [database](../database/README.md), [debian](../debian/README.md)), ou directement par l'une d'elles. Ce sont elles qui appellent ces briques.
+Un projet n'utilise jamais ce dossier directement. Il passe par [auto](../auto/README.md), qui choisit la CI de son type ([nodejs](../nodejs/README.md), [astro](../astro/README.md), [flutter](../flutter/README.md), [extension](../extension/README.md), [database](../database/README.md), [debian](../debian/README.md)), ou directement par l'une d'elles. Ce sont elles qui appellent ces briques. Seule exception : un projet qui ne construit et ne publie rien, voir [Projet gitflow seul](#projet-gitflow-seul).
 
 ## Les branches
 
@@ -176,6 +176,31 @@ Ses messages de commit doivent suivre Conventional Commits. Dans `.github/depend
 
 Si le `Dockerfile` utilise `FROM dhi.io/…`, ajouter aussi `DOCKERHUB_USERNAME` et `DOCKERHUB_TOKEN` dans Settings → Secrets and variables → **Dependabot** : ses pull requests ne voient pas les secrets Actions, et le build de l'image échouerait avec `unauthorized`.
 
+## Projet gitflow seul
+
+Un projet qui ne construit et ne publie rien (documentation, configuration…) n'a pas de CI de type : il ne garde que les règles du git flow. Pour qu'il se manipule comme les autres, le bouton sur `dev` y crée aussi la branche de release et sa pull request vers `main`. Rien n'est tagué ni publié.
+
+| Moment | Ce qui se passe |
+|---|---|
+| Pull request | Règles du git flow et messages de commit ([gitflow-checks.yml](../.github/workflows/gitflow-checks.yml)) |
+| Bouton **Run workflow** sur `dev` | Branche `release/v1.0.0` créée depuis `dev`, version écrite dans ses fichiers s'il y en a, pull request vers `main` ([gitflow-release-branch.yml](../.github/workflows/gitflow-release-branch.yml)) |
+| Bouton sur une autre branche | Refusé |
+| Merge sur `main` | Rien : ni version, ni GitHub Release, ni back-merge |
+
+- **La version est toujours `1.0.0`** : sans tag `vX.Y.Z`, c'est la première version (voir [Calcul de la version](#calcul-de-la-version)). Elle n'a pas d'importance, la branche ne sert qu'à garder le même flux partout. Un projet qui a déjà des tags reçoit la version calculée depuis ses commits.
+- **Une seule release à la fois**, comme ailleurs : le bouton est refusé tant que la pull request de release n'est pas mergée. Après le merge, GitHub supprime la branche (**Automatically delete head branches**) et le bouton peut recréer `release/v1.0.0`.
+- **Pas de back-merge automatique** : `main` ne reçoit que des merges de `dev`, il n'y a donc rien à ramener. Après un hotfix, ouvrir à la main une pull request `main` → `dev`.
+
+Installation, ou mise à jour d'un projet existant, **en une commande** : `scripts/init-repository.sh gitflow <dépôt> --project-directory <dossier du projet>`. Le script pose le bon `ci.yml` et le ruleset `protected-branches-gitflow-only.json`, ne demande que `GITFLOW_TOKEN`, et prévient si le `ci.yml` de `main` n'a pas encore le bouton.
+
+À la main :
+
+1. Copier [example/ci.yml](example/ci.yml) dans le projet, sous `.github/workflows/ci.yml`. Le job `ci` doit garder ce nom.
+2. Faire les [réglages du dépôt](#1-les-réglages-du-dépôt), en important [rulesets/protected-branches-gitflow-only.json](rulesets/protected-branches-gitflow-only.json) (vérification `ci / Checks`) à la place de `protected-branches.json`, et [rulesets/branch-names.json](rulesets/branch-names.json).
+3. Facultatif : le secret `GITFLOW_TOKEN` (voir [Les secrets](#2-les-secrets-tous-facultatifs)), sinon fermer puis rouvrir la pull request de release pour lancer ses vérifications.
+
+Le bouton n'apparaît qu'une fois `ci.yml`, avec `workflow_dispatch`, présent sur `main`. Pour un projet qui avait déjà l'ancien `ci.yml` (pull requests seulement), la première mise à jour de `ci.yml` passe donc par une branche `release/v1.0.0` créée à la main depuis `dev`, avec sa pull request vers `main`. Le bouton prend le relais ensuite.
+
 ## Au quotidien
 
 1. **Développer** sur `feature/ma-fonctionnalite`, avec des commits du type `feat: ajoute l'export CSV`, puis ouvrir une pull request vers `dev`.
@@ -201,6 +226,7 @@ Ils sont dans [.github/workflows](../.github/workflows) à la racine du dépôt,
 | [gitflow-prepare-release.yml](../.github/workflows/gitflow-prepare-release.yml) | Bouton ou merge sur `main` : décide quoi publier (version, tag, branche à créer, application, librairie, extension, migrations ou paquet Debian). N'écrit rien. |
 | [gitflow-docker-image.yml](../.github/workflows/gitflow-docker-image.yml) | Construit l'image d'une application une fois et la pousse sur GHCR et Docker Hub |
 | [gitflow-publish-release.yml](../.github/workflows/gitflow-publish-release.yml) | Version écrite dans les fichiers, branche de release et sa pull request, tag et GitHub Release, back-merge avec auto-merge |
+| [gitflow-release-branch.yml](../.github/workflows/gitflow-release-branch.yml) | Bouton d'un [projet gitflow seul](#projet-gitflow-seul) : branche de release et sa pull request, sans rien publier. Appelé directement par le `ci.yml` du projet. |
 
 Ordre d'appel par une CI de type : `gitflow-checks` en parallèle de la qualité sur une pull request, sinon qualité → `prepare-release` → builds → `publish-release`. Rien n'est tagué ni publié sur GitHub tant que tous les builds n'ont pas réussi.
 
@@ -216,6 +242,7 @@ Ordre d'appel par une CI de type : `gitflow-checks` en parallèle de la qualité
 | [check-release-branch-version.sh](scripts/check-release-branch-version.sh) | Une `release/vX.Y.Z` correspond à ses commits |
 | [compute-next-version.sh](scripts/compute-next-version.sh) | Version suivante depuis les commits |
 | [plan-release.sh](scripts/plan-release.sh) | Ce que le run publie |
+| [plan-release-branch.sh](scripts/plan-release-branch.sh) | Branche de release à créer par le bouton d'un projet gitflow seul |
 | [to-image-name.sh](scripts/to-image-name.sh) | Nom de l'image depuis le nom du dépôt |
 | [detect-project.sh](scripts/detect-project.sh) | CI de type à lancer et ce qu'elle publie, depuis le `pubspec.yaml`, le `DEBIAN/control`, le `package.json`, le `Dockerfile` et le suffixe du nom |
 | [resolve-flutter-version.sh](scripts/resolve-flutter-version.sh) | Version de Flutter à installer, depuis l'option `flutter-version` et le `pubspec.yaml` |
@@ -247,6 +274,7 @@ Tests : `gitflow/tests/run-tests.sh`.
 | « main non mergée dans dev » | La pull request de back-merge `main` → `dev` n'est pas encore mergée : attendre son auto-merge, ou corriger ce qui la bloque, puis relancer le bouton. |
 | Pull request de back-merge non mergée toute seule | L'auto-merge n'a pas pu être activé (avertissement dans le run) : cocher **Allow auto-merge** dans Settings → General, puis la merger à la main. Si `main` modifie des fichiers de `.github/workflows/`, `GITFLOW_TOKEN` doit aussi avoir la permission **Workflows**. |
 | « Release déjà en cours » | Publier ou abandonner la release en cours. |
+| « Ancienne branche de release » | Projet gitflow seul : `release/v1.0.0` est déjà mergée mais existe encore. La supprimer, puis relancer le bouton. Cocher **Automatically delete head branches** pour ne plus avoir à le faire. |
 | « Rien à publier » | Aucun commit depuis la dernière version. |
 | « Fichiers de version en retard » | La branche vers `main` n'a pas la version dans ses fichiers : lancer le bouton dessus, ou les mettre à jour à la main. Arrive après un hotfix sans bouton, ou une branche de release créée à la main. |
 | « Branche modifiée pendant le run » | Un commit a été poussé sur la branche pendant le run, alors que la version devait y être écrite : relancer le bouton sur la branche. |

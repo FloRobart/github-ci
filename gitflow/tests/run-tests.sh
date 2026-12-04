@@ -622,6 +622,52 @@ test_plan_release() {
     assert_fails 'push hors de main refusé' env EVENT_NAME=push BRANCH_NAME=dev plan-release.sh
 }
 
+test_plan_release_branch() {
+    echo 'plan-release-branch.sh'
+    create_project 'plan-release-branch'
+
+    assert_fails 'dev sans nouveau commit refusé' env EVENT_NAME=workflow_dispatch BRANCH_NAME=dev plan-release-branch.sh
+
+    commit 'feat: first page'
+    git push --quiet origin dev
+
+    local plan
+    plan=$(EVENT_NAME=workflow_dispatch BRANCH_NAME=dev plan-release-branch.sh)
+    assert_equals 'bouton sur dev, sans tag : 1.0.0' "$(printf '%s\n' version=1.0.0 release-branch=release/v1.0.0)" "${plan}"
+
+    assert_fails 'bouton sur une feature refusé' env EVENT_NAME=workflow_dispatch BRANCH_NAME=feature/page plan-release-branch.sh
+    assert_fails 'push sur dev refusé' env EVENT_NAME=push BRANCH_NAME=dev plan-release-branch.sh
+
+    # The workflow creates the branch, with a version commit on top of dev.
+    git switch --quiet --create release/v1.0.0
+    commit 'chore(release): v1.0.0'
+    git push --quiet origin release/v1.0.0
+    git switch --quiet dev
+
+    plan=$(EVENT_NAME=workflow_dispatch BRANCH_NAME=dev plan-release-branch.sh)
+    assert_equals 'relance du même bouton acceptée' "$(printf '%s\n' version=1.0.0 release-branch=release/v1.0.0)" "${plan}"
+
+    commit 'fix: typo'
+    git push --quiet origin dev
+    assert_fails 'release en cours refusée' env EVENT_NAME=workflow_dispatch BRANCH_NAME=dev plan-release-branch.sh
+
+    git switch --quiet main
+    merge release/v1.0.0
+    git push --quiet origin main
+    git switch --quiet dev
+    git fetch --quiet origin
+    assert_fails 'branche de release mergée mais non supprimée refusée' env EVENT_NAME=workflow_dispatch BRANCH_NAME=dev plan-release-branch.sh
+
+    # GitHub deletes the head branch of a merged pull request.
+    git push --quiet origin --delete release/v1.0.0
+    git fetch --quiet --prune origin
+    plan=$(EVENT_NAME=workflow_dispatch BRANCH_NAME=dev plan-release-branch.sh)
+    assert_equals 'release suivante, sans back-merge : 1.0.0' "$(printf '%s\n' version=1.0.0 release-branch=release/v1.0.0)" "${plan}"
+
+    git reset --quiet --hard origin/main
+    assert_fails 'dev identique à main refusé' env EVENT_NAME=workflow_dispatch BRANCH_NAME=dev plan-release-branch.sh
+}
+
 # Writes a Node.js project (package.json and its lockfile), a Flutter one (pubspec.yaml) and
 # a Debian package (DEBIAN/control) at the given version, in the current directory.
 write_project_files() {
@@ -760,6 +806,7 @@ test_pull_request_branches
 test_commit_messages
 test_next_version
 test_plan_release
+test_plan_release_branch
 test_write_version_files
 test_check_version_files
 test_commit_version_files
