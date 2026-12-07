@@ -92,7 +92,8 @@ Il ne fait jamais de commit ni de push : il affiche les commandes git à lancer,
 ├── gitflow-prepare-release.yml  │ appartiennent à gitflow/
 ├── gitflow-docker-image.yml     │
 ├── gitflow-publish-release.yml  │
-├── gitflow-release-branch.yml   ┘
+├── gitflow-release-branch.yml   │
+├── gitflow-back-merge.yml       ┘
 ├── nodejs.yml                   → appartient à nodejs/
 ├── astro.yml                    → appartient à astro/
 ├── flutter.yml                  → appartient à flutter/

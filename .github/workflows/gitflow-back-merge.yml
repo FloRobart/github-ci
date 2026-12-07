@@ -1,0 +1,66 @@
+name: Gitflow back-merge
+
+# Reusable workflow (owner: gitflow/): the merge on main of a "gitflow only" project, a
+# project that follows the gitflow without building nor publishing anything (no type CI).
+#
+#   Push on main  →  pull request main → dev (back-merge) with auto-merge
+#
+# Same back-merge as gitflow-publish-release.yml, without any version: dev gets back what
+# reached main (release merge commit, hotfix), so the next release starts from it.
+#
+# Every step accepts to run twice, so a failed run can simply be re-run.
+#
+# GITFLOW_TOKEN is an optional personal access token, passed with "secrets: inherit".
+# GitHub starts no workflow on a pull request opened with the default token: without it,
+# the checks of the back-merge pull request must be started by closing and reopening it.
+
+on:
+  workflow_call:
+
+# Two merges on main in a row wait for each other, instead of opening the pull request twice.
+concurrency:
+  group: back-merge-${{ github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  back-merge:
+    name: Back-merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ secrets.GITFLOW_TOKEN || github.token }}
+
+    steps:
+      - name: Check the event
+        if: github.event_name != 'push' || github.ref_name != 'main'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          echo "::error title=Événement non géré::Le back-merge se lance au merge sur main, pas sur « ${EVENT_NAME} » de ${BRANCH_NAME}."
+          exit 1
+
+      - name: Load the gitflow scripts
+        uses: FloRobart/github-ci/gitflow/scripts@main
+
+      - name: Open the back-merge pull request
+        env:
+          PULL_REQUEST_BODY: |
+            Ramène dans `dev` ce qui a été mergé sur `main` (release ou hotfix).
+
+            Auto-merge activé : GitHub la merge tout seul dès que les vérifications passent.
+
+            ⚠️ À merger avec **Create a merge commit** : `dev` et `main` doivent garder un historique commun.
+        run: |
+          open-pull-request.sh main dev "chore(release): back-merge main into dev" "${PULL_REQUEST_BODY}"
+
+      # GitHub merges the back-merge by itself once its checks pass: nothing to approve by hand.
+      # A conflict or a failed check still waits for a fix.
+      - name: Enable auto-merge on the back-merge pull request
+        run: enable-back-merge-auto-merge.sh

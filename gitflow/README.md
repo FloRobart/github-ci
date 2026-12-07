@@ -185,11 +185,11 @@ Un projet qui ne construit et ne publie rien (documentation, configuration…) n
 | Pull request | Règles du git flow et messages de commit ([gitflow-checks.yml](../.github/workflows/gitflow-checks.yml)) |
 | Bouton **Run workflow** sur `dev` | Branche `release/v1.0.0` créée depuis `dev`, version écrite dans ses fichiers s'il y en a, pull request vers `main` ([gitflow-release-branch.yml](../.github/workflows/gitflow-release-branch.yml)) |
 | Bouton sur une autre branche | Refusé |
-| Merge sur `main` | Rien : ni version, ni GitHub Release, ni back-merge |
+| Merge sur `main` | Pull request de back-merge `main` → `dev` mergée toute seule (auto-merge), comme ailleurs. Ni version, ni GitHub Release ([gitflow-back-merge.yml](../.github/workflows/gitflow-back-merge.yml)) |
 
 - **La version est toujours `1.0.0`** : sans tag `vX.Y.Z`, c'est la première version (voir [Calcul de la version](#calcul-de-la-version)). Elle n'a pas d'importance, la branche ne sert qu'à garder le même flux partout. Un projet qui a déjà des tags reçoit la version calculée depuis ses commits.
 - **Une seule release à la fois**, comme ailleurs : le bouton est refusé tant que la pull request de release n'est pas mergée. Après le merge, GitHub supprime la branche (**Automatically delete head branches**) et le bouton peut recréer `release/v1.0.0`.
-- **Pas de back-merge automatique** : `main` ne reçoit que des merges de `dev`, il n'y a donc rien à ramener. Après un hotfix, ouvrir à la main une pull request `main` → `dev`.
+- **Back-merge automatique**, comme ailleurs : après une release ou un hotfix, la pull request `main` → `dev` s'ouvre et se merge toute seule dès que ses vérifications passent. Il faut **Allow auto-merge** coché dans Settings → General.
 
 Installation, ou mise à jour d'un projet existant, **en une commande** : `scripts/init-repository.sh gitflow <dépôt> --project-directory <dossier du projet>`. Le script pose le bon `ci.yml` et le ruleset `protected-branches-gitflow-only.json`, ne demande que `GITFLOW_TOKEN`, et prévient si le `ci.yml` de `main` n'a pas encore le bouton.
 
@@ -227,6 +227,7 @@ Ils sont dans [.github/workflows](../.github/workflows) à la racine du dépôt,
 | [gitflow-docker-image.yml](../.github/workflows/gitflow-docker-image.yml) | Construit l'image d'une application une fois et la pousse sur GHCR et Docker Hub |
 | [gitflow-publish-release.yml](../.github/workflows/gitflow-publish-release.yml) | Version écrite dans les fichiers, branche de release et sa pull request, tag et GitHub Release, back-merge avec auto-merge |
 | [gitflow-release-branch.yml](../.github/workflows/gitflow-release-branch.yml) | Bouton d'un [projet gitflow seul](#projet-gitflow-seul) : branche de release et sa pull request, sans rien publier. Appelé directement par le `ci.yml` du projet. |
+| [gitflow-back-merge.yml](../.github/workflows/gitflow-back-merge.yml) | Merge sur `main` d'un [projet gitflow seul](#projet-gitflow-seul) : back-merge `main` → `dev` avec auto-merge. Appelé directement par le `ci.yml` du projet. |
 
 Ordre d'appel par une CI de type : `gitflow-checks` en parallèle de la qualité sur une pull request, sinon qualité → `prepare-release` → builds → `publish-release`. Rien n'est tagué ni publié sur GitHub tant que tous les builds n'ont pas réussi.
 
