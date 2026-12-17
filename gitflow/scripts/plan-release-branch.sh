@@ -49,19 +49,6 @@ main() {
 # Gitflow rules #
 #===============#
 
-# A release must bring something to main. Merge commits do not count: a back-merge
-# main → dev alone brings nothing new.
-refuse_when_dev_has_nothing_new() {
-    local new_commit_count
-    new_commit_count=$(git rev-list --count --no-merges origin/main..HEAD)
-
-    if [ "${new_commit_count}" -gt 0 ]; then
-        return
-    fi
-
-    fail 'Rien à publier' "dev ne contient aucun commit absent de main : il n'y a rien à mettre dans une release."
-}
-
 # Only one release at a time, as on the other projects.
 #
 #   Release branch already merged into main  →  ignored, unless it has the name of the

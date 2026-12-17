@@ -18,7 +18,7 @@ flowchart LR
 | **Projet** | Le même `ci.yml` partout, qui appelle `auto.yml` | [auto/example/ci.yml](auto/example/ci.yml) |
 | **Auto** | Détecte le type du projet et lance la CI de ce type | [auto/](auto/) |
 | **Type** | Ce qui dépend de la techno : installation, lint, types, tests, build Android, Google Play, paquet npm ou pub.dev, stores d'extensions, migrations de base de données, paquet Debian… | [nodejs/](nodejs/), [astro/](astro/), [flutter/](flutter/), [extension/](extension/), [database/](database/), [debian/](debian/) |
-| **Gitflow** | Ce qui est commun à tous : règles de branches, messages de commit, version, détection du type, image Docker, GitHub Release, back-merge | [gitflow/](gitflow/) |
+| **Gitflow** | Ce qui est commun à tous : règles de branches, messages de commit, auto-merge, version, détection du type, image Docker, GitHub Release, back-merge | [gitflow/](gitflow/) |
 
 Chaque niveau reste utilisable seul : un projet peut appeler directement une CI de type, et une CI de type appelle les briques gitflow. Chaque type branche les mêmes briques gitflow dans le même ordre. Ajouter un type, c'est écrire son job `quality`, recopier ce câblage, puis ajouter sa règle à la détection et son job à `auto.yml`.
 
@@ -42,18 +42,18 @@ Les règles exactes et les cas refusés sont dans [gitflow/README.md → Type de
 
 ```mermaid
 flowchart LR
-    feature["feature/*, fix/*…"] -- "PR : gitflow + qualité" --> dev
+    feature["feature/*, fix/*…"] -- "PR : gitflow + qualité, auto-merge" --> dev
     dev -- "bouton" --> release["release/vX.Y.Z<br/>vX.Y.Z-rc.1"]
     release -- "bouton" --> rc["vX.Y.Z-rc.N"]
     release -- "PR" --> main
-    hotfix["hotfix/*"] -- "PR" --> main
+    hotfix["hotfix/*"] -- "PR, auto-merge" --> main
     main -- "merge : vX.Y.Z + latest" --> published(["GitHub Release + images"])
     main -- "PR de back-merge" --> dev
 ```
 
 | Moment | Ce qui se passe |
 |---|---|
-| Pull request | Règles du git flow, messages de commit (Conventional Commits), qualité du type |
+| Pull request | Règles du git flow, messages de commit (Conventional Commits), qualité du type. Auto-merge : GitHub la merge tout seul dès que tout passe, sauf la pull request de release vers `main`, qui se merge à la main |
 | Bouton **Run workflow** sur `dev` | Qualité, puis release candidate `vX.Y.Z-rc.1` : image Docker, paquet ou fichiers de l'application, pre-release GitHub, branche `release/vX.Y.Z` et sa pull request vers `main` |
 | Bouton sur `release/vX.Y.Z` ou `hotfix/*` | Qualité, puis release candidate suivante `vX.Y.Z-rc.N` |
 | Merge sur `main` | Qualité, puis version finale `vX.Y.Z` : image Docker `X.Y.Z` + `latest`, paquet ou fichiers de l'application, GitHub Release, pull request de back-merge `main` → `dev` mergée toute seule (auto-merge), puis envoi aux stores (Google Play, pub.dev, Chrome Web Store, addons.mozilla.org) dont les secrets existent |
@@ -89,6 +89,7 @@ Il ne fait jamais de commit ni de push : il affiche les commandes git à lancer,
 .github/workflows/          Workflows réutilisables (GitHub impose cet emplacement)
 ├── auto.yml                     → appartient à auto/
 ├── gitflow-checks.yml           ┐
+├── gitflow-auto-merge.yml       │
 ├── gitflow-prepare-release.yml  │ appartiennent à gitflow/
 ├── gitflow-docker-image.yml     │
 ├── gitflow-publish-release.yml  │
@@ -129,7 +130,7 @@ archive/                    Anciennes versions, conservées pour mémoire
 gitflow/tests/run-tests.sh
 ```
 
-Les tests créent des dépôts git et des projets jetables, et vérifient la détection du type de projet, le calcul de version, les règles de branches, les messages de commit, le plan de release, l'écriture de la version dans les fichiers du projet et la construction d'un paquet Debian. Ils n'ont besoin ni de réseau ni de GitHub, seulement de `jq`, `npm` et `dpkg-deb`.
+Les tests créent des dépôts git et des projets jetables, et vérifient la détection du type de projet, le calcul de version, les règles de branches, le choix des pull requests en auto-merge, les messages de commit, le plan de release, l'écriture de la version dans les fichiers du projet et la construction d'un paquet Debian. Ils n'ont besoin ni de réseau ni de GitHub, seulement de `jq`, `npm` et `dpkg-deb`.
 
 Lint, avec [shellcheck](https://github.com/koalaman/shellcheck) et [actionlint](https://github.com/rhysd/actionlint) installés :
 
@@ -143,7 +144,7 @@ actionlint .github/workflows/*.yml ./*/example/ci.yml
 
 [self-tests.yml](.github/workflows/self-tests.yml) lance ces trois contrôles sur chaque pull request de ce dépôt et sur `main`. Il n'a pas de `workflow_call` : les projets qui importent Github-ci ne le lancent jamais. Il teste le code de la pull request elle-même, jamais la version `@main`.
 
-Ne sont pas couverts : l'enchaînement réel des workflows réutilisables appelés par un projet, les scripts qui passent par l'API GitHub (`open-pull-request.sh`, `enable-back-merge-auto-merge.sh`, `create-github-release.sh`, `scripts/init-repository.sh`), ceux qui passent par Docker ou lintian (`run-in-docker-image.sh`, `install-and-remove-debian-package.sh`, `build-flutter-linux-bundle.sh`, `check-debian-package.sh`) et les envois aux stores (Google Play, pub.dev, Chrome Web Store, addons.mozilla.org). Seul un vrai projet de test les vérifie.
+Ne sont pas couverts : l'enchaînement réel des workflows réutilisables appelés par un projet, les scripts qui passent par l'API GitHub (`open-pull-request.sh`, `enable-pull-request-auto-merge.sh`, `enable-back-merge-auto-merge.sh`, `create-github-release.sh`, `scripts/init-repository.sh`), ceux qui passent par Docker ou lintian (`run-in-docker-image.sh`, `install-and-remove-debian-package.sh`, `build-flutter-linux-bundle.sh`, `check-debian-package.sh`) et les envois aux stores (Google Play, pub.dev, Chrome Web Store, addons.mozilla.org). Seul un vrai projet de test les vérifie.
 
 ## Séparer en plusieurs dépôts plus tard
 

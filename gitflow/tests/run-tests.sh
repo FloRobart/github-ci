@@ -496,6 +496,40 @@ test_pull_request_branches() {
     assert_fails 'feature/ vide refusé' check-pull-request-branches.sh 'feature/' 'dev'
 }
 
+# Prints the auto-merge decision for a pull request <source branch> → <target branch>. By
+# default, the pull request comes from the repository itself and is ready for review, and
+# the project has GITFLOW_TOKEN: prefix the call with SOURCE_REPOSITORY, IS_DRAFT or
+# HAS_GITFLOW_TOKEN to change that. "-" rather than ":-" keeps an empty value as it is.
+plan_auto_merge() {
+    SOURCE_BRANCH="$1" \
+        TARGET_BRANCH="$2" \
+        SOURCE_REPOSITORY="${SOURCE_REPOSITORY-owner/project}" \
+        TARGET_REPOSITORY='owner/project' \
+        IS_DRAFT="${IS_DRAFT-false}" \
+        HAS_GITFLOW_TOKEN="${HAS_GITFLOW_TOKEN-true}" \
+        plan-pull-request-auto-merge.sh 2> /dev/null
+}
+
+test_plan_pull_request_auto_merge() {
+    echo 'plan-pull-request-auto-merge.sh'
+    local enabled='auto-merge=true'
+    local disabled='auto-merge=false'
+
+    assert_equals 'feature/* → dev' "${enabled}" "$(plan_auto_merge 'feature/login' 'dev')"
+    assert_equals 'fix/* → dev' "${enabled}" "$(plan_auto_merge 'fix/typo' 'dev')"
+    assert_equals 'dependabot/* → dev' "${enabled}" "$(plan_auto_merge 'dependabot/npm_and_yarn/express-5.1.0' 'dev')"
+    assert_equals 'main → dev (back-merge)' "${enabled}" "$(plan_auto_merge 'main' 'dev')"
+    assert_equals 'vers dev sans GITFLOW_TOKEN' "${enabled}" "$(HAS_GITFLOW_TOKEN=false plan_auto_merge 'feature/login' 'dev')"
+    assert_equals 'hotfix/* → main' "${enabled}" "$(plan_auto_merge 'hotfix/crash' 'main')"
+
+    assert_equals 'release/vX.Y.Z → main refusé' "${disabled}" "$(plan_auto_merge 'release/v1.2.0' 'main')"
+    assert_equals 'hotfix/* → main sans GITFLOW_TOKEN refusé' "${disabled}" "$(HAS_GITFLOW_TOKEN=false plan_auto_merge 'hotfix/crash' 'main')"
+    assert_equals 'autre cible refusée' "${disabled}" "$(plan_auto_merge 'fix/typo' 'release/v1.2.0')"
+    assert_equals 'brouillon refusé' "${disabled}" "$(IS_DRAFT=true plan_auto_merge 'feature/login' 'dev')"
+    assert_equals 'fork refusé' "${disabled}" "$(SOURCE_REPOSITORY='someone/project' plan_auto_merge 'feature/login' 'dev')"
+    assert_equals 'fork supprimé refusé' "${disabled}" "$(SOURCE_REPOSITORY='' plan_auto_merge 'feature/login' 'dev')"
+}
+
 test_commit_messages() {
     echo 'check-commit-messages.sh'
     create_project 'commit-messages'
@@ -560,6 +594,11 @@ test_next_version() {
 test_plan_release() {
     echo 'plan-release.sh'
     create_project 'plan-release'
+
+    # Without any version tag, the version is 1.0.0 whatever the commits: only dev compared
+    # to main tells that the release would be empty.
+    assert_fails 'dev sans nouveau commit refusé, même sans tag' env EVENT_NAME=workflow_dispatch BRANCH_NAME=dev plan-release.sh
+
     git tag v1.0.0 main
     git push --quiet origin v1.0.0
 
@@ -803,6 +842,7 @@ test_debian_package_build
 test_flutter_bundle_in_debian_package
 test_unknown_project_detection
 test_pull_request_branches
+test_plan_pull_request_auto_merge
 test_commit_messages
 test_next_version
 test_plan_release

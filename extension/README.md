@@ -4,7 +4,7 @@ La CI d'une extension navigateur, git flow compris : l'extension est vérifiée,
 
 | Moment | Ce qui tourne |
 |---|---|
-| Pull request | Règles du git flow + qualité |
+| Pull request | Règles du git flow + qualité, puis auto-merge (voir [gitflow/README.md → Auto-merge](../gitflow/README.md#auto-merge)) |
 | Bouton **Run workflow** | Qualité, puis release candidate : archive de l'extension + pre-release |
 | Merge sur `main` | Qualité, puis version finale : archive + release, puis envoi aux stores |
 

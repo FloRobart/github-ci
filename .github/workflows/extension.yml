@@ -2,7 +2,7 @@ name: Extension
 
 # Reusable workflow (owner: extension/): the CI of a browser extension, gitflow included.
 #
-#   Pull request           →  gitflow checks + quality (lint, format, types, tests, build, web-ext lint)
+#   Pull request           →  gitflow checks + quality (lint, format, types, tests, build, web-ext lint) + auto-merge
 #   Button (Run workflow)  →  quality, then release candidate: extension archive + GitHub pre-release
 #   Merge on main          →  quality, then final version: extension archive + GitHub Release,
 #                             then submission to the Chrome Web Store and addons.mozilla.org
@@ -59,6 +59,16 @@ jobs:
     name: Gitflow
     if: github.event_name == 'pull_request'
     uses: FloRobart/github-ci/.github/workflows/gitflow-checks.yml@main
+
+  # Beside the checks: GitHub merges the pull request once every required check passes.
+  gitflow-auto-merge:
+    name: Gitflow
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: write       # merge of the pull request
+      pull-requests: write  # auto-merge of the pull request
+    uses: FloRobart/github-ci/.github/workflows/gitflow-auto-merge.yml@main
+    secrets: inherit
 
   quality:
     name: Quality

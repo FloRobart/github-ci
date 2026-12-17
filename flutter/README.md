@@ -7,7 +7,7 @@ La CI d'un projet Flutter, git flow compris :
 
 | Moment | Ce qui tourne |
 |---|---|
-| Pull request | Règles du git flow + qualité |
+| Pull request | Règles du git flow + qualité, puis auto-merge (voir [gitflow/README.md → Auto-merge](../gitflow/README.md#auto-merge)) |
 | Bouton **Run workflow** | Qualité, puis release candidate : builds de l'application, pre-release |
 | Merge sur `main` | Qualité, puis version finale : builds de l'application, release, puis Google Play ou pub.dev |
 

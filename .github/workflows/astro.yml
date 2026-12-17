@@ -2,7 +2,7 @@ name: Astro
 
 # Reusable workflow (owner: astro/): the CI of an Astro website, gitflow included.
 #
-#   Pull request           →  gitflow checks + quality (lint, format, astro check, tests, Docker image)
+#   Pull request           →  gitflow checks + quality (lint, format, astro check, tests, Docker image) + auto-merge
 #   Button (Run workflow)  →  quality, then release candidate: Docker image + GitHub pre-release
 #   Merge on main          →  quality, then final version: Docker image + GitHub Release
 #
@@ -46,6 +46,16 @@ jobs:
     name: Gitflow
     if: github.event_name == 'pull_request'
     uses: FloRobart/github-ci/.github/workflows/gitflow-checks.yml@main
+
+  # Beside the checks: GitHub merges the pull request once every required check passes.
+  gitflow-auto-merge:
+    name: Gitflow
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: write       # merge of the pull request
+      pull-requests: write  # auto-merge of the pull request
+    uses: FloRobart/github-ci/.github/workflows/gitflow-auto-merge.yml@main
+    secrets: inherit
 
   quality:
     name: Quality
