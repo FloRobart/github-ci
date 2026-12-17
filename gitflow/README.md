@@ -1,6 +1,6 @@
 # Gitflow
 
-La partie commune à tous les types de projets : règles du git flow, calcul de version, image Docker, GitHub Release et back-merge.
+La partie commune à tous les types de projets : règles du git flow, auto-merge, calcul de version, image Docker, GitHub Release et back-merge.
 
 Un projet n'utilise jamais ce dossier directement. Il passe par [auto](../auto/README.md), qui choisit la CI de son type ([nodejs](../nodejs/README.md), [astro](../astro/README.md), [flutter](../flutter/README.md), [extension](../extension/README.md), [database](../database/README.md), [debian](../debian/README.md)), ou directement par l'une d'elles. Ce sont elles qui appellent ces briques. Seule exception : un projet qui ne construit et ne publie rien, voir [Projet gitflow seul](#projet-gitflow-seul).
 
@@ -26,6 +26,23 @@ Un projet n'utilise jamais ce dossier directement. Il passe par [auto](../auto/R
 
 Les pull requests se mergent toujours avec **Create a merge commit** : les commits arrivent tels quels, ce qui permet de calculer la version.
 
+### Auto-merge
+
+Sur chaque pull request, la CI active l'auto-merge : GitHub la merge tout seul, avec un merge commit, dès que toutes les vérifications obligatoires passent. Un conflit ou une vérification en échec la bloque jusqu'à sa correction.
+
+| Pull request | Auto-merge |
+|---|---|
+| Vers `dev` : `feature/*`, `fix/*`, `dependabot/*`, back-merge `main`… | Oui |
+| `hotfix/*` → `main` | Oui, si le secret `GITFLOW_TOKEN` existe |
+| `release/vX.Y.Z` → `main` | Non : son merge publie la version finale. Il se fait à la main, une fois les release candidates validées. |
+| Brouillon, pull request d'un fork, vers une autre branche | Non |
+
+- **Vers `main`, il faut `GITFLOW_TOKEN`** : GitHub ne lance aucun workflow sur un merge fait au nom du jeton par défaut des Actions. Sans ce secret, la version ne serait jamais publiée : la pull request de hotfix se merge alors à la main.
+- **Un hotfix part dès que sa version est écrite** : sa pull request est bloquée tant que le bouton n'a pas écrit la version dans ses fichiers, puis mergée dès que ses vérifications passent. Pour tester sa release candidate avant, ouvrir la pull request en brouillon (voir ci-dessous).
+- **Garder une pull request ouverte** : la passer en brouillon (**Convert to draft**). Un brouillon n'est jamais mergé, et la CI n'y active pas l'auto-merge. Une fois prête (**Ready for review**), l'auto-merge revient au push suivant, ou tout de suite avec le bouton **Enable auto-merge**.
+- L'auto-merge est réactivé à chaque push sur la pull request : le désactiver à la main ne tient que jusqu'au push suivant.
+- Les règles sont dans [plan-pull-request-auto-merge.sh](scripts/plan-pull-request-auto-merge.sh). Il faut **Allow auto-merge** coché dans Settings → General.
+
 ### Une seule release à la fois
 
 Le bouton sur `dev` est refusé tant qu'une branche `release/vX.Y.Z` existe sans que sa version soit publiée. Deux releases ouvertes ensemble pourraient être publiées dans le désordre, et `latest` reculerait.
@@ -46,7 +63,7 @@ Onglet **Actions** → **CI** → **Run workflow**. Ce qu'il fait dépend de la 
 | `hotfix/*` | Release candidate du hotfix, par exemple `v1.4.3-rc.1`, avec la version `1.4.3` écrite dans les fichiers de la branche |
 | Autre | Refusé |
 
-Une release candidate n'est publiée que par ce bouton. Sur `dev`, il faut aussi que `main` soit déjà mergée dans `dev` (pull request de back-merge mergée).
+Une release candidate n'est publiée que par ce bouton. Sur `dev`, il faut aussi que `main` soit déjà mergée dans `dev` (pull request de back-merge mergée), et que `dev` apporte au moins un commit absent de `main` : un back-merge seul ne compte pas.
 
 ## Les fichiers de version
 
@@ -134,7 +151,7 @@ L'image Docker Hub n'est publiée que si les secrets `DOCKERHUB_USERNAME` et `DO
 
 | Où | Quoi |
 |---|---|
-| Settings → General → Pull Requests | Ne garder que **Allow merge commits**. Cocher **Automatically delete head branches**. |
+| Settings → General → Pull Requests | Ne garder que **Allow merge commits**. Cocher **Allow auto-merge** et **Automatically delete head branches**. |
 | Settings → Actions → General → Workflow permissions | Cocher **Allow GitHub Actions to create and approve pull requests** : la CI ouvre les pull requests de release et de back-merge. |
 | Settings → Rules → Rulesets → New ruleset → Import a ruleset | Importer [rulesets/protected-branches.json](rulesets/protected-branches.json) et [rulesets/branch-names.json](rulesets/branch-names.json). Pour un projet qui appelle directement une CI de type, importer [rulesets/protected-branches-type-ci.json](rulesets/protected-branches-type-ci.json) à la place de `protected-branches.json`. |
 
@@ -158,7 +175,7 @@ Settings → Secrets and variables → Actions :
 | `PUB_DEV_SERVICE_ACCOUNT_JSON` | Librairie Flutter : publication sur pub.dev. Voir [flutter/README.md](../flutter/README.md#pubdev). |
 | `CHROME_*`, `FIREFOX_*` | Extension : envoi au Chrome Web Store et sur addons.mozilla.org. Voir [extension/README.md](../extension/README.md#les-stores). |
 
-**Pourquoi `GITFLOW_TOKEN` ?** GitHub ne lance aucun workflow sur une pull request ouverte, ou sur un commit poussé (le commit de version d'un hotfix), avec le jeton par défaut des Actions. Sans ce secret, les vérifications des pull requests de release et de back-merge ne démarrent pas : il faut fermer puis rouvrir la pull request pour les lancer. Pour l'éviter, créer un *fine-grained personal access token* (Settings du compte → Developer settings) limité au projet, avec **Contents** et **Pull requests** en lecture et écriture, et l'enregistrer dans ce secret.
+**Pourquoi `GITFLOW_TOKEN` ?** GitHub ne lance aucun workflow sur une pull request ouverte, ou sur un commit poussé (le commit de version d'un hotfix), avec le jeton par défaut des Actions. Sans ce secret, les vérifications des pull requests de release et de back-merge ne démarrent pas : il faut fermer puis rouvrir la pull request pour les lancer. Pour l'éviter, créer un *fine-grained personal access token* (Settings du compte → Developer settings) limité au projet, avec **Contents** et **Pull requests** en lecture et écriture, et l'enregistrer dans ce secret. Il sert aussi à l'[auto-merge](#auto-merge) des pull requests vers `main` : sans lui, un hotfix se merge à la main.
 
 ### 3. Un projet qui a déjà une version
 
@@ -182,7 +199,7 @@ Un projet qui ne construit et ne publie rien (documentation, configuration…) n
 
 | Moment | Ce qui se passe |
 |---|---|
-| Pull request | Règles du git flow et messages de commit ([gitflow-checks.yml](../.github/workflows/gitflow-checks.yml)) |
+| Pull request | Règles du git flow et messages de commit ([gitflow-checks.yml](../.github/workflows/gitflow-checks.yml)), puis [auto-merge](#auto-merge), comme ailleurs ([gitflow-auto-merge.yml](../.github/workflows/gitflow-auto-merge.yml)) |
 | Bouton **Run workflow** sur `dev` | Branche `release/v1.0.0` créée depuis `dev`, version écrite dans ses fichiers s'il y en a, pull request vers `main` ([gitflow-release-branch.yml](../.github/workflows/gitflow-release-branch.yml)) |
 | Bouton sur une autre branche | Refusé |
 | Merge sur `main` | Pull request de back-merge `main` → `dev` mergée toute seule (auto-merge), comme ailleurs. Ni version, ni GitHub Release ([gitflow-back-merge.yml](../.github/workflows/gitflow-back-merge.yml)) |
@@ -199,18 +216,20 @@ Installation, ou mise à jour d'un projet existant, **en une commande** : `scrip
 2. Faire les [réglages du dépôt](#1-les-réglages-du-dépôt), en important [rulesets/protected-branches-gitflow-only.json](rulesets/protected-branches-gitflow-only.json) (vérification `ci / Checks`) à la place de `protected-branches.json`, et [rulesets/branch-names.json](rulesets/branch-names.json).
 3. Facultatif : le secret `GITFLOW_TOKEN` (voir [Les secrets](#2-les-secrets-tous-facultatifs)), sinon fermer puis rouvrir la pull request de release pour lancer ses vérifications.
 
+Un projet gitflow seul n'a l'auto-merge qu'avec le `ci.yml` actuel, qui a le job `auto-merge` : pour un projet existant, recopier [example/ci.yml](example/ci.yml).
+
 Le bouton n'apparaît qu'une fois `ci.yml`, avec `workflow_dispatch`, présent sur `main`. Pour un projet qui avait déjà l'ancien `ci.yml` (pull requests seulement), la première mise à jour de `ci.yml` passe donc par une branche `release/v1.0.0` créée à la main depuis `dev`, avec sa pull request vers `main`. Le bouton prend le relais ensuite.
 
 ## Au quotidien
 
-1. **Développer** sur `feature/ma-fonctionnalite`, avec des commits du type `feat: ajoute l'export CSV`, puis ouvrir une pull request vers `dev`.
+1. **Développer** sur `feature/ma-fonctionnalite`, avec des commits du type `feat: ajoute l'export CSV`, puis ouvrir une pull request vers `dev`. Elle se merge toute seule (auto-merge) dès que ses vérifications passent.
 2. **Préparer une version** : bouton sur `dev`. La branche `release/vX.Y.Z` et sa pull request sont créées, avec l'image `X.Y.Z-rc.1` à essayer.
 3. **Corriger si besoin** : pousser sur `release/vX.Y.Z`, puis bouton sur cette branche pour obtenir `rc.2`.
-4. **Publier** : merger la pull request de release dans `main`.
+4. **Publier** : merger la pull request de release dans `main`, à la main : elle n'a pas d'auto-merge.
 5. **Resynchroniser** : la pull request de back-merge `main` → `dev` se merge toute seule (auto-merge) dès que ses vérifications passent. Il ne faut intervenir qu'en cas de conflit ou de vérification en échec.
 6. **Déployer** à la main sur le serveur, avec l'image `X.Y.Z`.
 
-Pour un **hotfix** : créer `hotfix/description` depuis `main`, corriger avec des commits `fix: …`, bouton sur la branche (release candidate et version écrite dans les fichiers), puis pull request vers `main`. Le merge publie la version corrective et ouvre le back-merge, qui se merge tout seul.
+Pour un **hotfix** : créer `hotfix/description` depuis `main`, corriger avec des commits `fix: …`, bouton sur la branche (release candidate et version écrite dans les fichiers), puis pull request vers `main`. Elle se merge toute seule dès que ses vérifications passent (avec `GITFLOW_TOKEN`), ce qui publie la version corrective et ouvre le back-merge, qui se merge tout seul aussi. Pour tester la release candidate avant le merge, ouvrir la pull request en brouillon.
 
 Si une publication échoue en cours de route, relancer le run (**Re-run failed jobs**) : chaque étape reprend là où elle s'était arrêtée sans rien dupliquer.
 
@@ -223,13 +242,14 @@ Ils sont dans [.github/workflows](../.github/workflows) à la racine du dépôt,
 | Fichier | Rôle |
 |---|---|
 | [gitflow-checks.yml](../.github/workflows/gitflow-checks.yml) | Pull request : règles de branches, messages de commit, version d'une release, fichiers de version |
+| [gitflow-auto-merge.yml](../.github/workflows/gitflow-auto-merge.yml) | Pull request : active l'[auto-merge](#auto-merge), sauf sur la pull request de release |
 | [gitflow-prepare-release.yml](../.github/workflows/gitflow-prepare-release.yml) | Bouton ou merge sur `main` : décide quoi publier (version, tag, branche à créer, application, librairie, extension, migrations ou paquet Debian). N'écrit rien. |
 | [gitflow-docker-image.yml](../.github/workflows/gitflow-docker-image.yml) | Construit l'image d'une application une fois et la pousse sur GHCR et Docker Hub |
 | [gitflow-publish-release.yml](../.github/workflows/gitflow-publish-release.yml) | Version écrite dans les fichiers, branche de release et sa pull request, tag et GitHub Release, back-merge avec auto-merge |
 | [gitflow-release-branch.yml](../.github/workflows/gitflow-release-branch.yml) | Bouton d'un [projet gitflow seul](#projet-gitflow-seul) : branche de release et sa pull request, sans rien publier. Appelé directement par le `ci.yml` du projet. |
 | [gitflow-back-merge.yml](../.github/workflows/gitflow-back-merge.yml) | Merge sur `main` d'un [projet gitflow seul](#projet-gitflow-seul) : back-merge `main` → `dev` avec auto-merge. Appelé directement par le `ci.yml` du projet. |
 
-Ordre d'appel par une CI de type : `gitflow-checks` en parallèle de la qualité sur une pull request, sinon qualité → `prepare-release` → builds → `publish-release`. Rien n'est tagué ni publié sur GitHub tant que tous les builds n'ont pas réussi.
+Ordre d'appel par une CI de type : `gitflow-checks` et `gitflow-auto-merge` en parallèle de la qualité sur une pull request, sinon qualité → `prepare-release` → builds → `publish-release`. Rien n'est tagué ni publié sur GitHub tant que tous les builds n'ont pas réussi.
 
 ### Scripts
 
@@ -261,6 +281,8 @@ Ordre d'appel par une CI de type : `gitflow-checks` en parallèle de la qualité
 | [commit-version-files.sh](scripts/commit-version-files.sh) | Pousse la version écrite sur une branche de release ou de hotfix, en créant la branche si besoin |
 | [check-version-files.sh](scripts/check-version-files.sh) | Les fichiers de version portent la version attendue |
 | [open-pull-request.sh](scripts/open-pull-request.sh) | Ouvre une pull request si elle n'existe pas encore et si sa branche cible existe |
+| [plan-pull-request-auto-merge.sh](scripts/plan-pull-request-auto-merge.sh) | Pull requests qui reçoivent l'auto-merge |
+| [enable-pull-request-auto-merge.sh](scripts/enable-pull-request-auto-merge.sh) | Active l'auto-merge sur une pull request |
 | [enable-back-merge-auto-merge.sh](scripts/enable-back-merge-auto-merge.sh) | Active l'auto-merge sur la pull request de back-merge `main` → `dev` |
 | [create-github-release.sh](scripts/create-github-release.sh) | Tag et GitHub Release |
 
@@ -273,10 +295,10 @@ Tests : `gitflow/tests/run-tests.sh`.
 | Pull request bloquée sur « Expected — Waiting for status to be reported » | Pull request ouverte par la CI sans `GITFLOW_TOKEN` : la fermer puis la rouvrir. Sinon, vérifier que le job du `ci.yml` du projet s'appelle bien `ci`, et que le ruleset importé correspond au `ci.yml` : `protected-branches.json` pour `auto.yml`, `protected-branches-type-ci.json` pour une CI de type. |
 | « Message de commit invalide » | Corriger les messages avec `git rebase -i`, puis `git push --force-with-lease`. Un revert fait depuis l'interface de GitHub (« Revert "…" ») est refusé : écrire `revert: …`. |
 | « main non mergée dans dev » | La pull request de back-merge `main` → `dev` n'est pas encore mergée : attendre son auto-merge, ou corriger ce qui la bloque, puis relancer le bouton. |
-| Pull request de back-merge non mergée toute seule | L'auto-merge n'a pas pu être activé (avertissement dans le run) : cocher **Allow auto-merge** dans Settings → General, puis la merger à la main. Si `main` modifie des fichiers de `.github/workflows/`, `GITFLOW_TOKEN` doit aussi avoir la permission **Workflows**. |
+| Pull request non mergée toute seule | Le job **Auto-merge** du run dit pourquoi : pull request de release (à merger à la main), brouillon, fork, hotfix sans `GITFLOW_TOKEN`. Avec l'avertissement « Auto-merge non activé » : cocher **Allow auto-merge** dans Settings → General, puis la merger à la main. Si elle modifie des fichiers de `.github/workflows/`, `GITFLOW_TOKEN` doit aussi avoir la permission **Workflows**. |
 | « Release déjà en cours » | Publier ou abandonner la release en cours. |
 | « Ancienne branche de release » | Projet gitflow seul : `release/v1.0.0` est déjà mergée mais existe encore. La supprimer, puis relancer le bouton. Cocher **Automatically delete head branches** pour ne plus avoir à le faire. |
-| « Rien à publier » | Aucun commit depuis la dernière version. |
+| « Rien à publier » | Aucun commit depuis la dernière version, ou bouton sur `dev` alors que `dev` n'apporte aucun commit à `main` (un back-merge seul ne compte pas). |
 | « Fichiers de version en retard » | La branche vers `main` n'a pas la version dans ses fichiers : lancer le bouton dessus, ou les mettre à jour à la main. Arrive après un hotfix sans bouton, ou une branche de release créée à la main. |
 | « Branche modifiée pendant le run » | Un commit a été poussé sur la branche pendant le run, alors que la version devait y être écrite : relancer le bouton sur la branche. |
 | « Projet non reconnu » | Ni `pubspec.yaml`, ni `DEBIAN/control`, ni `package.json` à la racine du projet, et pas de suffixe `-database`. |

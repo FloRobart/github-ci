@@ -4,7 +4,7 @@ La CI d'un site Astro, git flow compris.
 
 | Moment | Ce qui tourne |
 |---|---|
-| Pull request | Règles du git flow + qualité |
+| Pull request | Règles du git flow + qualité, puis auto-merge (voir [gitflow/README.md → Auto-merge](../gitflow/README.md#auto-merge)) |
 | Bouton **Run workflow** | Qualité, puis release candidate (image Docker + pre-release) |
 | Merge sur `main` | Qualité, puis version finale (image Docker + release) |
 

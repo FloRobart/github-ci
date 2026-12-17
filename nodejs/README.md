@@ -4,7 +4,7 @@ La CI d'un projet Node.js, git flow compris : une application (API TypeScript, s
 
 | Moment | Ce qui tourne |
 |---|---|
-| Pull request | Règles du git flow + qualité |
+| Pull request | Règles du git flow + qualité, puis auto-merge (voir [gitflow/README.md → Auto-merge](../gitflow/README.md#auto-merge)) |
 | Bouton **Run workflow** | Qualité, puis release candidate (image Docker ou paquet npm + pre-release) |
 | Merge sur `main` | Qualité, puis version finale (image Docker ou paquet npm + release) |
 

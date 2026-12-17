@@ -4,7 +4,7 @@ La CI d'un projet de base de données : les migrations du schéma, publiées en 
 
 | Moment | Ce qui tourne |
 |---|---|
-| Pull request | Règles du git flow + qualité (migrations testées sur une base vide) |
+| Pull request | Règles du git flow + qualité (migrations testées sur une base vide), puis auto-merge (voir [gitflow/README.md → Auto-merge](../gitflow/README.md#auto-merge)) |
 | Bouton **Run workflow** | Qualité, puis release candidate (image de migrations + pre-release) |
 | Merge sur `main` | Qualité, puis version finale (image de migrations + release) |
 

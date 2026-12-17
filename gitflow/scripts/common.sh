@@ -83,6 +83,26 @@ format_pubspec_version() {
     echo "${version}+${version_code}"
 }
 
+#===============#
+# Gitflow rules #
+#===============#
+
+# Shared by the button on dev of every project, typed or "gitflow only". HEAD must be
+# dev, and origin/main must have been fetched.
+#
+# A release must bring something to main. Merge commits do not count: a back-merge
+# main → dev alone brings nothing new.
+refuse_when_dev_has_nothing_new() {
+    local new_commit_count
+    new_commit_count=$(git rev-list --count --no-merges origin/main..HEAD)
+
+    if [ "${new_commit_count}" -gt 0 ]; then
+        return
+    fi
+
+    fail 'Rien à publier' "dev ne contient aucun commit absent de main : il n'y a rien à mettre dans une release."
+}
+
 #========#
 # Debian #
 #========#

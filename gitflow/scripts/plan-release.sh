@@ -66,6 +66,7 @@ plan_final_release() {
 
 plan_candidate_from_dev() {
     refuse_when_main_is_not_merged_into_dev
+    refuse_when_dev_has_nothing_new
     refuse_when_a_release_is_in_progress
 
     local version

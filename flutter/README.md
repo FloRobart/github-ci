@@ -7,7 +7,7 @@ La CI d'un projet Flutter, git flow compris :
 
 | Moment | Ce qui tourne |
 |---|---|
-| Pull request | Règles du git flow + qualité |
+| Pull request | Règles du git flow + qualité, puis auto-merge (voir [gitflow/README.md → Auto-merge](../gitflow/README.md#auto-merge)) |
 | Bouton **Run workflow** | Qualité, puis release candidate : builds de l'application, pre-release |
 | Merge sur `main` | Qualité, puis version finale : builds de l'application, release, puis Google Play ou pub.dev |
 
@@ -96,6 +96,8 @@ environment:
 La version exacte rend les builds reproductibles. Elle doit exister sur le canal `stable`, sinon le job échoue. Le `Dockerfile` n'est pas concerné : il choisit sa propre version de Flutter.
 
 ## Le job qualité
+
+Le job commence par supprimer les outils préinstallés sur la machine de GitHub dont un build Flutter ne se sert jamais (.NET, Haskell, Boost, CodeQL) : sans cela, son disque est trop petit pour Flutter, Gradle, le NDK et CMake ensemble.
 
 1. `flutter pub get --enforce-lockfile --no-example` si la version de Flutter est fixée (`flutter pub get` dans `example/` ensuite, s'il existe), sinon `flutter pub get`
 2. `dart format --output=none --set-exit-if-changed .`

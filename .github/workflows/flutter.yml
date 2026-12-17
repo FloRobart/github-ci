@@ -2,7 +2,7 @@ name: Flutter
 
 # Reusable workflow (owner: flutter/): the CI of a Flutter project, gitflow included.
 #
-#   Pull request           →  gitflow checks + quality (format, analyze, tests, build)
+#   Pull request           →  gitflow checks + quality (format, analyze, tests, build) + auto-merge
 #   Button (Run workflow)  →  quality, then release candidate: builds + GitHub pre-release
 #   Merge on main          →  quality, then final version: builds + GitHub Release + stores
 #
@@ -109,6 +109,16 @@ jobs:
     if: github.event_name == 'pull_request'
     uses: FloRobart/github-ci/.github/workflows/gitflow-checks.yml@main
 
+  # Beside the checks: GitHub merges the pull request once every required check passes.
+  gitflow-auto-merge:
+    name: Gitflow
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: write       # merge of the pull request
+      pull-requests: write  # auto-merge of the pull request
+    uses: FloRobart/github-ci/.github/workflows/gitflow-auto-merge.yml@main
+    secrets: inherit
+
   quality:
     name: Quality
     runs-on: ubuntu-latest
@@ -132,6 +142,13 @@ jobs:
         env:
           REQUESTED_FLUTTER_VERSION: ${{ inputs.flutter-version }}
         run: resolve-flutter-version.sh "${REQUESTED_FLUTTER_VERSION}" >> "${GITHUB_OUTPUT}"
+
+      # The runner's disk is too small for Flutter, Gradle, the NDK and CMake together:
+      # remove the preinstalled tools that a Flutter build never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
 
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0

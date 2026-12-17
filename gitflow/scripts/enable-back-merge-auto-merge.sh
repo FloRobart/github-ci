@@ -13,6 +13,9 @@
 
 set -o errexit -o nounset -o pipefail
 
+SCRIPTS_DIRECTORY="$(cd "$(dirname "$0")" && pwd)"
+readonly SCRIPTS_DIRECTORY
+
 readonly HEAD_BRANCH='main'
 readonly BASE_BRANCH='dev'
 
@@ -25,13 +28,7 @@ main() {
         return
     fi
 
-    # "--merge" keeps a merge commit: dev and main must share their history.
-    if gh pr merge "${pull_request_number}" --auto --merge; then
-        echo "Auto-merge activé sur la pull request #${pull_request_number}."
-        return
-    fi
-
-    echo "::warning title=Auto-merge non activé::GitHub a refusé l'auto-merge de la pull request #${pull_request_number} ${HEAD_BRANCH} → ${BASE_BRANCH}. Vérifier que Settings → General → Allow auto-merge est coché, puis la merger à la main."
+    "${SCRIPTS_DIRECTORY}/enable-pull-request-auto-merge.sh" "${pull_request_number}"
 }
 
 # Prints the number of the open pull request main → dev, or nothing when there is none.

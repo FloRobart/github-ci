@@ -4,7 +4,7 @@ La CI d'un paquet Debian, git flow compris : le paquet est construit en fichier 
 
 | Moment | Ce qui tourne |
 |---|---|
-| Pull request | Règles du git flow + qualité : construction, installation et désinstallation du paquet |
+| Pull request | Règles du git flow + qualité : construction, installation et désinstallation du paquet, puis auto-merge (voir [gitflow/README.md → Auto-merge](../gitflow/README.md#auto-merge)) |
 | Bouton **Run workflow** | Qualité, puis release candidate : `.deb` + pre-release |
 | Merge sur `main` | Qualité, puis version finale : `.deb` + release |
 

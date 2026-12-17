@@ -1,0 +1,58 @@
+name: Gitflow auto-merge
+
+# Reusable workflow (owner: gitflow/): the auto-merge of a pull request. GitHub then merges
+# it by itself, with a merge commit, as soon as every required check of the ruleset passes.
+# A conflict or a failed check still waits for a fix.
+#
+#   Towards dev (feature/*, fix/*, dependabot/*, main…)  →  auto-merge
+#   hotfix/* → main                                       →  auto-merge, with GITFLOW_TOKEN only
+#   release/* → main                                      →  never: its merge publishes the
+#                                                            final version, done by hand
+#   Draft, pull request of a fork, other target branch    →  never
+#
+# The rules are in gitflow/scripts/plan-pull-request-auto-merge.sh. Called on
+# "pull_request" events only, in parallel with the checks: they are still running, so
+# GitHub waits for them instead of merging at once. Every run turns auto-merge on again,
+# which changes nothing when it already is.
+#
+# GITFLOW_TOKEN is an optional personal access token, passed with "secrets: inherit". The
+# merge is then done in the name of its owner, which starts the workflows of main: without
+# it, a merge on main would publish nothing, so pull requests towards main keep a manual merge.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    name: Auto-merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    env:
+      GH_REPO: ${{ github.repository }}
+
+    steps:
+      - name: Load the gitflow scripts
+        uses: FloRobart/github-ci/gitflow/scripts@main
+
+      - name: Plan the auto-merge
+        id: plan
+        env:
+          SOURCE_BRANCH: ${{ github.head_ref }}
+          TARGET_BRANCH: ${{ github.base_ref }}
+          SOURCE_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          TARGET_REPOSITORY: ${{ github.repository }}
+          IS_DRAFT: ${{ github.event.pull_request.draft }}
+          HAS_GITFLOW_TOKEN: ${{ secrets.GITFLOW_TOKEN != '' }}
+        run: plan-pull-request-auto-merge.sh >> "${GITHUB_OUTPUT}"
+
+      - name: Enable auto-merge on the pull request
+        if: steps.plan.outputs.auto-merge == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITFLOW_TOKEN || github.token }}
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+        run: enable-pull-request-auto-merge.sh "${PULL_REQUEST_NUMBER}"
