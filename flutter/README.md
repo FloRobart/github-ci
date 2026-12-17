@@ -223,6 +223,7 @@ La release Android est construite comme F-Droid la reconstruit :
 Un build Flutter dépend de son dossier, écrit dans `libapp.so`, et de la version de Java. Construit ailleurs, l'APK ne serait jamais identique à celui de F-Droid.
 
 - L'`applicationId` est lu dans `android/app/build.gradle(.kts)`. S'il n'y est pas écrit une seule fois en toutes lettres (plusieurs flavors, une variable), l'APK est construit dans le dossier du dépôt, avec un avertissement : il marche, mais F-Droid ne pourra pas le reproduire.
+- Le NDK est installé avant le build avec le `sdkmanager` de l'image, comme F-Droid le fait à partir du champ `ndk` de sa recette. Sa version est lue dans `android/app/build.gradle(.kts)` : `ndkVersion = flutter.ndkVersion` donne celle du SDK Flutter installé, sinon c'est la version écrite en toutes lettres. Laissé au plugin Android, le NDK serait téléchargé en plein build, en un seul essai : un téléchargement raté arrête alors le build (« Archive is not a ZIP archive »), alors que le même téléchargement passe sur un autre run. Le `sdkmanager` de F-Droid ne recommence pas non plus un téléchargement coupé : la CI fait donc jusqu'à trois essais, à 30 secondes d'intervalle, en supprimant entre deux l'archive cassée restée dans son cache. Si la version est illisible (une variable, plusieurs valeurs), un avertissement s'affiche et le plugin Android le télécharge lui-même. Le résumé du run affiche la version, à reporter dans le champ `ndk` de la recette F-Droid ([F-Droid](#f-droid)).
 - L'image suit le tag mobile `buildserver-trixie`, exprès : F-Droid construit avec son image du moment, et GitLab supprime les anciens digests de ce tag. Un digest fixé s'éloignerait de F-Droid, puis cesserait d'exister. En contrepartie, les secrets de signature passent dans cette image officielle de F-Droid.
 - Rien n'est mis en cache, comme chez F-Droid : Flutter, le NDK et les dépendances Gradle sont téléchargés à chaque release.
 
@@ -347,6 +348,7 @@ Builds:
     build:
       - export PUB_CACHE=$(pwd)/.pub-cache
       - $$flutter$$/bin/flutter build apk --release
+    ndk: <version du NDK, affichée dans le résumé du run>
 
 AllowedAPKSigningKeys: <empreinte SHA-256 du certificat, affichée dans le résumé du run>
 
@@ -359,6 +361,8 @@ CurrentVersionCode: <versionCode de X.Y.Z>
 
 - `Categories` : une des catégories de [config/categories.yml](https://gitlab.com/fdroid/fdroiddata/-/blob/master/config/categories.yml) de fdroiddata.
 - `Binaries` et `AllowedAPKSigningKeys` font publier l'APK de la GitHub Release, avec ta signature. `<nom>-v%v.apk` est le nom du fichier attaché à la release, `%v` la version.
+- `ndk` fait installer le NDK avant le build, comme le fait la CI ([Environnement de build](#environnement-de-build)). Sans ce champ, le build de F-Droid compterait lui aussi sur le téléchargement fait par Gradle. Avec `ndkVersion = flutter.ndkVersion`, fdroidserver ne trouve pas la version tout seul ([issue fdroidserver #1207](https://gitlab.com/fdroid/fdroidserver/-/issues/1207)) ; sur le forum de F-Droid, le même problème a été réglé en installant le NDK avec `sdkmanager` avant le build ([fil du forum](https://forum.f-droid.org/t/fdroid-local-build-does-not-download-ndk/29441)). Le champ se place après `build`, dans l'ordre de `fdroid rewritemeta`.
+- Les nouvelles versions reprennent le `ndk` de la précédente. Si une mise à jour de Flutter change la version du NDK (affichée dans le résumé du run), la corriger dans la recette : F-Droid installerait sinon l'ancien NDK, et Gradle téléchargerait le nouveau lui-même.
 - `AutoUpdateMode`, `UpdateCheckMode` et `UpdateCheckData` font suivre les tags : le robot de F-Droid lit la version et le `versionCode` dans le `pubspec.yaml` de chaque nouveau tag `vX.Y.Z`, puis ajoute la version tout seul. Le motif ignore les tags de release candidate.
 - `compute-android-version-code.sh X.Y.Z` (dans [gitflow/scripts](../gitflow/scripts)) donne le `versionCode` d'une version, et le `pubspec.yaml` du tag le porte.
 
