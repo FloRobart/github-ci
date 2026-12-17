@@ -276,6 +276,174 @@ test_android_application_id() {
     assert_contains 'pas de projet Android : avertissement' "${warning_title}" "$(read-android-application-id.sh 2>&1 > /dev/null)"
 }
 
+# Writes android/app/build.gradle.kts with the given lines inside its android block, among
+# other values that Flutter gives there and that must never be taken for the NDK version.
+write_gradle_android_block() {
+    local android_lines="$1"
+
+    mkdir -p android/app
+    printf 'android {\n    namespace = "fr.example.app"\n    compileSdk = flutter.compileSdkVersion\n%b\n    defaultConfig {\n        minSdk = flutter.minSdkVersion\n    }\n}\n' "${android_lines}" > android/app/build.gradle.kts
+}
+
+# Creates a fake Flutter SDK and prints its folder. Its Gradle plugin gives the given NDK
+# version as flutter.ndkVersion, or has no sources when the version is empty. Its
+# "flutter" does nothing: read-android-ndk-version.sh only reads the sources next to it.
+create_fake_flutter_sdk() {
+    local ndk_version="$1"
+
+    local flutter_root
+    flutter_root=$(mktemp -d "${WORKING_DIRECTORY}/flutter-XXXX")
+
+    mkdir -p "${flutter_root}/bin"
+    printf '#!/bin/sh\n' > "${flutter_root}/bin/flutter"
+    chmod +x "${flutter_root}/bin/flutter"
+
+    if [ -n "${ndk_version}" ]; then
+        local plugin_sources="${flutter_root}/packages/flutter_tools/gradle/src/main/kotlin"
+        mkdir -p "${plugin_sources}"
+
+        printf 'open class FlutterExtension {\n    val ndkVersion: String = "%s"\n}\n' "${ndk_version}" > "${plugin_sources}/FlutterExtension.kt"
+
+        # Another "val ndkVersion" of the real plugin, which holds no version.
+        printf 'val ndkVersion = pluginAndroidExtension?.ndkVersion ?: projectAndroidExtension.ndkVersion\n' > "${plugin_sources}/FlutterPluginUtils.kt"
+    fi
+
+    echo "${flutter_root}"
+}
+
+test_android_ndk_version() {
+    echo 'read-android-ndk-version.sh'
+
+    local warning_title='::warning title=Version du NDK introuvable::'
+
+    local flutter_root
+    flutter_root=$(create_fake_flutter_sdk '28.2.13676358')
+
+    local flutter_without_sources
+    flutter_without_sources=$(create_fake_flutter_sdk '')
+
+    # "flutter" reached through a link, like /usr/local/bin/flutter: the SDK is found
+    # where the link leads.
+    local linked_flutter_directory="${WORKING_DIRECTORY}/linked-flutter"
+    mkdir -p "${linked_flutter_directory}"
+    ln -s "${flutter_root}/bin/flutter" "${linked_flutter_directory}/flutter"
+
+    move_into_new_project
+
+    write_gradle_android_block '    ndkVersion = flutter.ndkVersion\n'
+    assert_equals 'flutter.ndkVersion : version du SDK Flutter' '28.2.13676358' "$(PATH="${flutter_root}/bin:${PATH}" read-android-ndk-version.sh)"
+    assert_equals 'flutter.ndkVersion : aucun avertissement' '' "$(PATH="${flutter_root}/bin:${PATH}" read-android-ndk-version.sh 2>&1 > /dev/null)"
+    assert_equals 'flutter.ndkVersion, flutter par un lien : version du SDK Flutter' '28.2.13676358' "$(PATH="${linked_flutter_directory}:${PATH}" read-android-ndk-version.sh)"
+    assert_equals 'flutter.ndkVersion, SDK Flutter sans les sources du plugin : rien' '' "$(PATH="${flutter_without_sources}/bin:${PATH}" read-android-ndk-version.sh 2> /dev/null)"
+    assert_contains 'flutter.ndkVersion, SDK Flutter sans les sources du plugin : avertissement' "${warning_title}" "$(PATH="${flutter_without_sources}/bin:${PATH}" read-android-ndk-version.sh 2>&1 > /dev/null)"
+
+    write_gradle_android_block '    ndkVersion = flutter.ndkVersion\r\n'
+    assert_equals 'flutter.ndkVersion, fin de ligne Windows' '28.2.13676358' "$(PATH="${flutter_root}/bin:${PATH}" read-android-ndk-version.sh)"
+
+    write_gradle_android_block '    // ndkVersion = "27.0.12077973"\n    ndkVersion = flutter.ndkVersion\n'
+    assert_equals 'ndkVersion en commentaire : ignoré' '28.2.13676358' "$(PATH="${flutter_root}/bin:${PATH}" read-android-ndk-version.sh)"
+
+    write_gradle_android_block '    ndkVersion = "27.0.12077973" // pinned\n'
+    assert_equals 'Kotlin : version en toutes lettres lue' '27.0.12077973' "$(read-android-ndk-version.sh)"
+    assert_equals 'Kotlin : aucun avertissement' '' "$(read-android-ndk-version.sh 2>&1 > /dev/null)"
+
+    rm android/app/build.gradle.kts
+    printf 'android {\n    ndkVersion "27.0.12077973"\n}\n' > android/app/build.gradle
+    assert_equals 'Groovy : version en toutes lettres lue' '27.0.12077973' "$(read-android-ndk-version.sh)"
+
+    rm android/app/build.gradle
+    write_gradle_android_block '    ndkVersion = "27.0.12077973"\n    ndkVersion = "28.2.13676358"\n'
+    assert_equals 'deux ndkVersion : rien' '' "$(read-android-ndk-version.sh 2> /dev/null)"
+    assert_contains 'deux ndkVersion : avertissement' "${warning_title}" "$(read-android-ndk-version.sh 2>&1 > /dev/null)"
+
+    write_gradle_android_block '    ndkVersion = rootProject.extra["ndkVersion"] as String\n'
+    assert_equals 'ndkVersion dans une variable : rien' '' "$(read-android-ndk-version.sh 2> /dev/null)"
+
+    write_gradle_android_block ''
+    assert_equals 'pas de ndkVersion : rien' '' "$(read-android-ndk-version.sh 2> /dev/null)"
+    assert_contains 'pas de ndkVersion : avertissement' "${warning_title}" "$(read-android-ndk-version.sh 2>&1 > /dev/null)"
+
+    rm -r android
+    assert_equals 'pas de projet Android : rien' '' "$(read-android-ndk-version.sh 2> /dev/null)"
+}
+
+# Creates a fake sdkmanager, with its own home folder, and prints its folder. It fails the
+# given number of times, each time leaving a broken NDK archive in its cache like a download
+# cut short, then succeeds. Each call is written in "calls", and an archive found in the
+# cache at the start of a call is written in "stale-archives".
+create_fake_sdkmanager() {
+    local failure_count="$1"
+
+    local fake_directory
+    fake_directory=$(mktemp -d "${WORKING_DIRECTORY}/sdkmanager-XXXX")
+    mkdir "${fake_directory}/home"
+    echo "${failure_count}" > "${fake_directory}/failures-left"
+    touch "${fake_directory}/calls" "${fake_directory}/stale-archives"
+
+    cat > "${fake_directory}/sdkmanager" <<'END_OF_FAKE_SDKMANAGER'
+#!/usr/bin/env bash
+fake_directory="$(dirname "$0")"
+cached_archive="${HOME}/.cache/sdkmanager/android-ndk-r28c-linux.zip"
+
+echo "$*" >> "${fake_directory}/calls"
+
+if [ -e "${cached_archive}" ]; then
+    echo "${cached_archive}" >> "${fake_directory}/stale-archives"
+fi
+
+failures_left=$(cat "${fake_directory}/failures-left")
+if [ "${failures_left}" -eq 0 ]; then
+    exit 0
+fi
+
+echo $((failures_left - 1)) > "${fake_directory}/failures-left"
+mkdir -p "$(dirname "${cached_archive}")"
+echo 'cut short' > "${cached_archive}"
+echo 'ERROR: File is not a zip file'
+exit 1
+END_OF_FAKE_SDKMANAGER
+
+    chmod +x "${fake_directory}/sdkmanager"
+    echo "${fake_directory}"
+}
+
+# Runs install-android-ndk.sh with the given fake sdkmanager, without waiting between two
+# attempts. Its error output is written in "errors", in the folder of the fake.
+run_ndk_installation() {
+    local fake_directory="$1"
+
+    HOME="${fake_directory}/home" PATH="${fake_directory}:${PATH}" NDK_INSTALL_RETRY_DELAY_SECONDS=0 \
+        install-android-ndk.sh '28.2.13676358' 2> "${fake_directory}/errors"
+}
+
+count_lines() {
+    wc -l < "$1" | tr -d ' '
+}
+
+test_android_ndk_installation() {
+    echo 'install-android-ndk.sh'
+
+    local warning_title='::warning title=Installation du NDK ratée::'
+    local error_title='::error title=NDK non installé::'
+    local fake_directory
+
+    fake_directory=$(create_fake_sdkmanager 0)
+    assert_succeeds 'premier essai réussi : installé' run_ndk_installation "${fake_directory}"
+    assert_equals 'premier essai réussi : un seul appel, avec le NDK demandé' 'ndk;28.2.13676358' "$(cat "${fake_directory}/calls")"
+    assert_equals 'premier essai réussi : aucun avertissement' '' "$(cat "${fake_directory}/errors")"
+
+    fake_directory=$(create_fake_sdkmanager 2)
+    assert_succeeds 'deux essais ratés puis réussi : installé' run_ndk_installation "${fake_directory}"
+    assert_equals 'deux essais ratés puis réussi : trois appels' '3' "$(count_lines "${fake_directory}/calls")"
+    assert_equals 'deux essais ratés puis réussi : deux avertissements' '2' "$(grep --count --fixed-strings "${warning_title}" "${fake_directory}/errors")"
+    assert_equals 'deux essais ratés puis réussi : archive cassée supprimée avant chaque essai' '' "$(cat "${fake_directory}/stale-archives")"
+
+    fake_directory=$(create_fake_sdkmanager 3)
+    assert_fails 'trois essais ratés : échec' run_ndk_installation "${fake_directory}"
+    assert_equals 'trois essais ratés : pas de quatrième appel' '3' "$(count_lines "${fake_directory}/calls")"
+    assert_contains 'trois essais ratés : erreur' "${error_title}sdkmanager n'a pas installé le NDK 28.2.13676358 en 3 essais" "$(cat "${fake_directory}/errors")"
+}
+
 test_node_project_detection() {
     echo 'detect-project.sh : Node.js'
 
@@ -834,6 +1002,8 @@ test_flutter_project_detection
 test_flutter_version_resolution
 test_android_version_code
 test_android_application_id
+test_android_ndk_version
+test_android_ndk_installation
 test_flutter_build_options
 test_node_project_detection
 test_database_project_detection

@@ -269,6 +269,8 @@ Ordre d'appel par une CI de type : `gitflow-checks` et `gitflow-auto-merge` en p
 | [resolve-flutter-version.sh](scripts/resolve-flutter-version.sh) | Version de Flutter à installer, depuis l'option `flutter-version` et le `pubspec.yaml` |
 | [compute-android-version-code.sh](scripts/compute-android-version-code.sh) | `versionCode` Android d'une version : `1.5.2` donne `1005002` |
 | [read-android-application-id.sh](scripts/read-android-application-id.sh) | `applicationId` de l'application Android, qui nomme le dossier de build de F-Droid |
+| [read-android-ndk-version.sh](scripts/read-android-ndk-version.sh) | Version du NDK Android du build, installée avant lui comme le fait F-Droid |
+| [install-android-ndk.sh](scripts/install-android-ndk.sh) | Installe le NDK Android avec le `sdkmanager` de F-Droid, en trois essais au plus |
 | [choose-flutter-build-options.sh](scripts/choose-flutter-build-options.sh) | Options de build d'une release Flutter, partagées par Android et Linux |
 | [build-flutter-linux-bundle.sh](scripts/build-flutter-linux-bundle.sh) | Construit la version Linux d'une application Flutter, dans un conteneur de la distribution visée |
 | [stage-debian-package.sh](scripts/stage-debian-package.sh) | Copie l'arborescence d'un paquet Debian (`DEBIAN/`, `etc/`, `opt/`, `srv/`, `usr/`, `var/`), sans le reste du dépôt |

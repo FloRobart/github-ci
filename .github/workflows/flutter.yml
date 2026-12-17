@@ -483,6 +483,28 @@ jobs:
           keyPassword=${ANDROID_KEY_PASSWORD}
           END_OF_PROPERTIES
 
+      # Installed beforehand with the sdkmanager of the image, as F-Droid does from the "ndk"
+      # field of its recipe, in up to three attempts. Left to the Android Gradle plugin, the
+      # NDK is downloaded in the middle of the build, in a single attempt: a broken download
+      # stops the build ("Archive is not a ZIP archive"), even though the same download works
+      # on another run.
+      - name: Install the Android NDK
+        working-directory: ${{ env.BUILD_DIRECTORY }}
+        run: |
+          ndk_version=$(read-android-ndk-version.sh)
+
+          if [ -z "${ndk_version}" ]; then
+            exit 0
+          fi
+
+          install-android-ndk.sh "${ndk_version}"
+
+          {
+            echo '### 🧰 NDK Android'
+            echo
+            echo "Version du NDK, la valeur de \`ndk\` dans la recette F-Droid : \`${ndk_version}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
       - name: Build the release files
         working-directory: ${{ env.BUILD_DIRECTORY }}
         env:
