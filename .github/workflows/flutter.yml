@@ -143,6 +143,13 @@ jobs:
           REQUESTED_FLUTTER_VERSION: ${{ inputs.flutter-version }}
         run: resolve-flutter-version.sh "${REQUESTED_FLUTTER_VERSION}" >> "${GITHUB_OUTPUT}"
 
+      # The runner's disk is too small for Flutter, Gradle, the NDK and CMake together:
+      # remove the preinstalled tools that a Flutter build never uses.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL
+          df -h /
+
       - name: Set up Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:

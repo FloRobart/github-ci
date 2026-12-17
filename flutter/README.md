@@ -97,6 +97,8 @@ La version exacte rend les builds reproductibles. Elle doit exister sur le canal
 
 ## Le job qualité
 
+Le job commence par supprimer les outils préinstallés sur la machine de GitHub dont un build Flutter ne se sert jamais (.NET, Haskell, Boost, CodeQL) : sans cela, son disque est trop petit pour Flutter, Gradle, le NDK et CMake ensemble.
+
 1. `flutter pub get --enforce-lockfile --no-example` si la version de Flutter est fixée (`flutter pub get` dans `example/` ensuite, s'il existe), sinon `flutter pub get`
 2. `dart format --output=none --set-exit-if-changed .`
 3. `flutter analyze`
