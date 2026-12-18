@@ -5,8 +5,9 @@
 # application then links against the system libraries of that distribution, and installs
 # on it and on the newer ones. Run as root from the root of the project.
 #
-# Installs the Linux build tools of the Flutter documentation, then clones Flutter. The
-# bundle is written in build/linux/<architecture>/release/bundle/.
+# Installs the Linux build tools of the Flutter documentation, then the Build-Depends of
+# DEBIAN/control (the libraries of the plugins, see read-debian-build-dependencies.sh), then
+# clones Flutter. The bundle is written in build/linux/<architecture>/release/bundle/.
 #
 # Usage: build-flutter-linux-bundle.sh <Flutter version, empty for the latest stable> <options of "flutter pub get"> <options of "flutter build linux">
 
@@ -36,6 +37,7 @@ main() {
     fi
 
     install_build_tools
+    install_build_dependencies
     install_flutter "${flutter_version}"
 
     flutter pub get "${pub_get_options[@]}"
@@ -45,6 +47,24 @@ main() {
 install_build_tools() {
     apt-get update --quiet=2
     apt-get install --yes --quiet=2 --no-install-recommends "${BUILD_TOOLS[@]}" > /dev/null
+}
+
+# The packages that the plugins need beside the build tools, written by the project in the
+# Build-Depends of DEBIAN/control. "apt-get satisfy" reads the field as dpkg does, versions
+# and alternatives included.
+install_build_dependencies() {
+    local build_dependencies
+    build_dependencies=$("${SCRIPTS_DIRECTORY}/read-debian-build-dependencies.sh")
+
+    if [ -z "${build_dependencies}" ]; then
+        return
+    fi
+
+    echo "Build-Depends de ${DEBIAN_CONTROL_FILE} : ${build_dependencies}"
+
+    if ! apt-get satisfy --yes --quiet=2 --no-install-recommends "${build_dependencies}" > /dev/null; then
+        fail 'Build-Depends impossible à installer' "apt n'installe pas « ${build_dependencies} », le champ Build-Depends de ${DEBIAN_CONTROL_FILE} : un paquet n'existe pas sur ce système, ou le champ est mal écrit. Voir le log ci-dessus."
+    fi
 }
 
 install_flutter() {

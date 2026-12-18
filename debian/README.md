@@ -73,6 +73,7 @@ Description: Résumé en une ligne
 | `Maintainer` | Oui | `Nom <adresse>` |
 | `Description` | Oui | Une ligne de résumé, puis la description longue, chaque ligne commençant par une espace |
 | `Depends` | Non | Les paquets nécessaires, séparés par des virgules. La CI vérifie qu'ils suffisent : voir [Le job qualité](#le-job-qualité). |
+| `Build-Depends` | Non | Application Flutter seulement : les paquets nécessaires à la compilation de sa version Linux, en plus des outils de Flutter, par exemple `libsecret-1-dev` pour `flutter_secure_storage`. Même syntaxe que `Depends`. Voir [flutter/README.md → Debian](../flutter/README.md#debian). |
 
 La CI échoue en nommant chaque champ obligatoire qui manque.
 
@@ -87,6 +88,8 @@ Avant de construire l'archive, la CI complète une copie de l'arborescence, comm
 | `DEBIAN/conffiles` | Chaque fichier de `etc/`, si le dépôt ne l'y a pas déjà listé : une mise à jour garde les modifications faites par l'utilisateur, comme pour tout paquet Debian |
 | Droits | Fichiers lisibles par tous et modifiables par leur propriétaire seul, exécutables conservés. `DEBIAN/` et les scripts `preinst`, `postinst`, `prerm`, `postrm` et `config` exécutables. Tout appartient à `root` dans l'archive. |
 | Compression | xz, que lisent tous les dpkg (celui d'Ubuntu compresse en zstd par défaut) |
+
+Le champ `Build-Depends` est retiré de la copie : il ne sert qu'à compiler une application Flutter, et aucun paquet de Debian ne le porte.
 
 Git ne garde que le bit exécutable : marquer exécutables les fichiers de `usr/bin/` avec `git update-index --chmod=+x usr/bin/mon-paquet` si le poste ne le fait pas.
 

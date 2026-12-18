@@ -106,7 +106,7 @@ Le job commence par supprimer les outils préinstallés sur la machine de GitHub
 5. Pour une application, le build de ce que la release construit, sans rien publier :
    - Android, si l'option `android` est active : `flutter build apk --debug`, sans besoin des secrets de signature ;
    - l'image Docker, si l'option `docker-image` est active et qu'il y a un `Dockerfile` : construite mais jamais poussée ;
-   - le paquet Debian, si l'option `debian` est active et qu'il y a un `DEBIAN/control` : `flutter build linux --release` sur la machine de GitHub, puis le `.deb` et ses contrôles (voir [Debian](#debian)), sauf l'installation dans un système propre, faite par la release seulement.
+   - le paquet Debian, si l'option `debian` est active et qu'il y a un `DEBIAN/control` : les `Build-Depends` du `DEBIAN/control`, `flutter build linux --release` sur la machine de GitHub, puis le `.deb` et ses contrôles (voir [Debian](#debian)), sauf l'installation dans un système propre, faite par la release seulement.
 
 Un build Android, Linux ou un `Dockerfile` cassé est donc vu dans la pull request, et pas au moment de la release. Une librairie n'a rien à construire : `flutter analyze` compile déjà tout son code.
 
@@ -427,7 +427,8 @@ Tout le reste vient du build de Flutter. La CI ajoute au paquet :
    Version: 1.0.0
    Architecture: amd64
    Maintainer: Prénom Nom <adresse@exemple.fr>
-   Depends: libgtk-3-0
+   Depends: libgtk-3-0, libsecret-1-0
+   Build-Depends: libsecret-1-dev
    Section: utils
    Priority: optional
    Description: Résumé en une ligne
@@ -436,6 +437,7 @@ Tout le reste vient du build de Flutter. La CI ajoute au paquet :
 
    - `Architecture` doit valoir `amd64` : la CI construit la version Linux sur une machine amd64, et échoue sinon.
    - `Depends` liste les bibliothèques système que l'application charge. Flutter a besoin de GTK 3 (`libgtk-3-0`), qui amène le reste. Un plugin peut en demander d'autres, par exemple `libsecret-1-0` pour `flutter_secure_storage`. La release les vérifie : voir [Construction et contrôles](#construction-et-contrôles).
+   - `Build-Depends` (facultatif) liste ce que la **compilation** demande en plus des outils de Flutter (`clang`, `cmake`, `libgtk-3-dev`…), que la CI installe toujours : en général le paquet de développement de chaque bibliothèque ajoutée à `Depends` par un plugin, par exemple `libsecret-1-dev` pour `flutter_secure_storage`, dont le build échoue sans lui. Même syntaxe que `Depends`, versions et alternatives comprises : la CI le passe à `apt-get satisfy` avant chaque build Linux (job qualité et release), puis retire le champ du paquet.
 
 3. **Écrire le fichier `.desktop`**, qui fait apparaître l'application dans le menu :
 
@@ -458,7 +460,7 @@ La CI échoue s'il n'y a aucun fichier `.desktop` dans `usr/share/applications/`
 
 ### Construction et contrôles
 
-Un build Linux de Flutter dépend des bibliothèques du système qui le construit : construit sur un système récent, il ne démarre pas sur un plus ancien. La release construit donc l'application **dans un conteneur de l'option `debian-image`** (`debian:12` par défaut), le plus ancien système visé, puis :
+Un build Linux de Flutter dépend des bibliothèques du système qui le construit : construit sur un système récent, il ne démarre pas sur un plus ancien. La release construit donc l'application **dans un conteneur de l'option `debian-image`** (`debian:12` par défaut), le plus ancien système visé, après y avoir installé les outils de Flutter et les `Build-Depends`, puis :
 
 1. le paquet est construit, avec la version de la release ;
 2. il est **installé dans un conteneur neuf de la même image**, qui n'a que le système de base : `apt` installe les `Depends`, puis chaque exécutable doit trouver ses bibliothèques. Une bibliothèque introuvable arrête la release, avant toute publication : il manque un paquet dans `Depends`. Le paquet est ensuite désinstallé ;

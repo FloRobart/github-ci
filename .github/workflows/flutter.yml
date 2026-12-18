@@ -19,6 +19,9 @@ name: Flutter
 # The Debian package holds the Linux version of the application, built in a container of
 # the "debian-image" input so that it installs on that system and the newer ones. It is
 # then installed and removed in a clean container of the same image (debian/README.md).
+# The Build-Depends of DEBIAN/control, the libraries of the plugins such as libsecret-1-dev
+# for flutter_secure_storage, are installed before each Linux build, then removed from
+# the package.
 #
 # The Android release is built like F-Droid's build server rebuilds it, so that F-Droid can
 # publish the signed APK of the GitHub Release itself: F-Droid follows the tags on its own,
@@ -254,6 +257,14 @@ jobs:
         run: |
           sudo apt-get update --quiet=2
           sudo apt-get install --yes --quiet=2 --no-install-recommends ninja-build libgtk-3-dev lintian desktop-file-utils > /dev/null
+
+          # The libraries of the plugins, written by the project in the Build-Depends of
+          # DEBIAN/control: the same ones as the release, see build-flutter-linux-bundle.sh.
+          build_dependencies=$(read-debian-build-dependencies.sh)
+          if [ -n "${build_dependencies}" ]; then
+            echo "Build-Depends de DEBIAN/control : ${build_dependencies}"
+            sudo apt-get satisfy --yes --quiet=2 --no-install-recommends "${build_dependencies}" > /dev/null
+          fi
 
       - name: Build the Debian package
         if: >-
