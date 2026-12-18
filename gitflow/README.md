@@ -272,10 +272,11 @@ Ordre d'appel par une CI de type : `gitflow-checks` et `gitflow-auto-merge` en p
 | [read-android-ndk-version.sh](scripts/read-android-ndk-version.sh) | Version du NDK Android du build, installée avant lui comme le fait F-Droid |
 | [install-android-ndk.sh](scripts/install-android-ndk.sh) | Installe le NDK Android avec le `sdkmanager` de F-Droid, en trois essais au plus |
 | [choose-flutter-build-options.sh](scripts/choose-flutter-build-options.sh) | Options de build d'une release Flutter, partagées par Android et Linux |
+| [read-debian-build-dependencies.sh](scripts/read-debian-build-dependencies.sh) | `Build-Depends` du `DEBIAN/control`, sur une ligne : les paquets à installer avant le build Linux d'une application Flutter |
 | [build-flutter-linux-bundle.sh](scripts/build-flutter-linux-bundle.sh) | Construit la version Linux d'une application Flutter, dans un conteneur de la distribution visée |
 | [stage-debian-package.sh](scripts/stage-debian-package.sh) | Copie l'arborescence d'un paquet Debian (`DEBIAN/`, `etc/`, `opt/`, `srv/`, `usr/`, `var/`), sans le reste du dépôt |
 | [add-flutter-bundle-to-debian-package.sh](scripts/add-flutter-bundle-to-debian-package.sh) | Ajoute l'application Flutter construite au paquet : `/opt/<paquet>/` et `/usr/bin/<paquet>` |
-| [build-debian-package.sh](scripts/build-debian-package.sh) | Complète l'arborescence (version, `Installed-Size`, `conffiles`, `md5sums`, droits) et construit le `.deb` |
+| [build-debian-package.sh](scripts/build-debian-package.sh) | Complète l'arborescence (version, `Installed-Size`, `conffiles`, `md5sums`, droits, sans `Build-Depends`) et construit le `.deb` |
 | [install-and-remove-debian-package.sh](scripts/install-and-remove-debian-package.sh) | Installe un `.deb`, vérifie les bibliothèques de ses exécutables, puis le désinstalle, dans un conteneur jetable |
 | [check-debian-package.sh](scripts/check-debian-package.sh) | Vérifie les fichiers `.desktop` d'un `.deb`, et écrit le rapport de lintian pour le résumé du run |
 | [run-in-docker-image.sh](scripts/run-in-docker-image.sh) | Lance un de ces scripts dans un conteneur jetable d'une image Docker |

@@ -587,6 +587,37 @@ test_debian_package_build() {
     assert_fails 'sans DEBIAN/control refusé' stage-debian-package.sh "${PWD}.package"
 }
 
+test_debian_build_dependencies() {
+    echo 'read-debian-build-dependencies.sh, Build-Depends retiré du paquet'
+
+    move_into_new_project README.md
+    assert_equals 'sans DEBIAN/control : rien' '' "$(read-debian-build-dependencies.sh)"
+
+    move_into_new_project
+    write_debian_package_tree
+    assert_equals 'sans Build-Depends : rien' '' "$(read-debian-build-dependencies.sh)"
+
+    printf 'Package: demo\nbuild-depends: libsecret-1-dev\nVersion: 1.4.0\n' > DEBIAN/control
+    assert_equals 'nom du champ sans tenir compte de la casse' 'libsecret-1-dev' "$(read-debian-build-dependencies.sh)"
+
+    printf 'Package: demo\nBuild-Depends-Indep: python3\nVersion: 1.4.0\n' > DEBIAN/control
+    assert_equals 'Build-Depends-Indep ignoré' '' "$(read-debian-build-dependencies.sh)"
+
+    # The field continues on a second line, between two fields that must stay in the package.
+    printf 'Package: demo\nVersion: 1.4.0\nArchitecture: all\nMaintainer: Test <test@example.com>\nBuild-Depends: libsecret-1-dev,\n libfoo-dev (>= 1.2) | libbar-dev\nDepends: bash\nDescription: Demo\n Long description.\n' > DEBIAN/control
+    local expected_build_dependencies='libsecret-1-dev, libfoo-dev (>= 1.2) | libbar-dev'
+    assert_equals 'champ sur deux lignes, versions et alternatives' "${expected_build_dependencies}" "$(read-debian-build-dependencies.sh)"
+
+    local package_directory="${PWD}.package"
+    local package_file="${PWD}.deb"
+    stage-debian-package.sh "${package_directory}"
+    build-debian-package.sh "${package_directory}" "${package_file}" > /dev/null
+    assert_equals 'Build-Depends retiré du paquet' '' "$(dpkg-deb --field "${package_file}" Build-Depends)"
+    assert_equals 'champ suivant conservé' 'bash' "$(dpkg-deb --field "${package_file}" Depends)"
+    assert_contains 'description longue conservée' 'Long description.' "$(dpkg-deb --field "${package_file}" Description)"
+    assert_equals 'DEBIAN/control du projet inchangé' "${expected_build_dependencies}" "$(read-debian-build-dependencies.sh)"
+}
+
 # Writes a Linux bundle of a Flutter application, as "flutter build linux" does.
 write_flutter_bundle() {
     local bundle_directory="$1"
@@ -1009,6 +1040,7 @@ test_node_project_detection
 test_database_project_detection
 test_debian_project_detection
 test_debian_package_build
+test_debian_build_dependencies
 test_flutter_bundle_in_debian_package
 test_unknown_project_detection
 test_pull_request_branches

@@ -6,6 +6,9 @@
 #
 #   Version         the given version, a release candidate "1.5.0-rc.2" written "1.5.0~rc.2"
 #                   (see to_debian_version), or else the one of DEBIAN/control
+#   Build-Depends   removed: it only tells the CI what to install before the build of a
+#                   Flutter application (read-debian-build-dependencies.sh), and a package
+#                   of Debian never carries it
 #   Installed-Size  size of the installed files, shown by apt
 #   conffiles       every file of etc/, so that dpkg keeps the changes made by the user
 #   md5sums         checksums of the installed files, checked by "dpkg --verify"
@@ -27,6 +30,7 @@ source "${SCRIPTS_DIRECTORY}/common.sh"
 
 readonly REQUIRED_CONTROL_FIELDS=(Package Version Architecture Maintainer Description)
 readonly MAINTAINER_SCRIPTS=(preinst postinst prerm postrm config)
+readonly BUILD_DEPENDENCIES_FIELD='Build-Depends'
 
 main() {
     local package_directory="$1"
@@ -39,6 +43,7 @@ main() {
         write_control_field "${control_file}" 'Version' "$(to_debian_version "${version}")"
     fi
 
+    remove_control_field "${control_file}" "${BUILD_DEPENDENCIES_FIELD}"
     check_required_control_fields "${control_file}"
     write_control_field "${control_file}" 'Installed-Size' "$(compute_installed_size "${package_directory}")"
     write_conffiles "${package_directory}"
@@ -89,6 +94,27 @@ write_control_field() {
     local control_content
     control_content=$(cat "${control_file}")
     printf '%s\n%s: %s\n' "${control_content}" "${field_name}" "${field_value}" > "${control_file}"
+}
+
+# Removes a field with its continuation lines, which start with a space or a tab. The name
+# of the field ignores the case, as in dpkg. Nothing changes when the field is missing.
+remove_control_field() {
+    local control_file="$1"
+    local field_name="$2"
+
+    local remaining_content
+    remaining_content=$(awk -v removed_field_name="${field_name}" '
+        # A line that does not start with a blank starts a new field.
+        /^[^[:blank:]]/ {
+            separator_index = index($0, ":")
+            current_field_name = substr($0, 1, separator_index - 1)
+            is_in_removed_field = (separator_index > 0 && tolower(current_field_name) == tolower(removed_field_name))
+        }
+
+        !is_in_removed_field { print }
+    ' "${control_file}")
+
+    printf '%s\n' "${remaining_content}" > "${control_file}"
 }
 
 # In kibibytes, as dpkg expects.
