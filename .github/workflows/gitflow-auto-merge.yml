@@ -5,9 +5,7 @@ name: Gitflow auto-merge
 # A conflict or a failed check still waits for a fix.
 #
 #   Towards dev (feature/*, fix/*, dependabot/*, main…)  →  auto-merge
-#   hotfix/* → main                                       →  auto-merge, with GITFLOW_TOKEN only
-#   release/* → main                                      →  never: its merge publishes the
-#                                                            final version, done by hand
+#   release/*, hotfix/* → main                            →  auto-merge, with GITFLOW_TOKEN only
 #   Draft, pull request of a fork, other target branch    →  never
 #
 # The rules are in gitflow/scripts/plan-pull-request-auto-merge.sh. Called on

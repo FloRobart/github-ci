@@ -45,7 +45,7 @@ flowchart LR
     feature["feature/*, fix/*…"] -- "PR : gitflow + qualité, auto-merge" --> dev
     dev -- "bouton" --> release["release/vX.Y.Z<br/>vX.Y.Z-rc.1"]
     release -- "bouton" --> rc["vX.Y.Z-rc.N"]
-    release -- "PR" --> main
+    release -- "PR, auto-merge" --> main
     hotfix["hotfix/*"] -- "PR, auto-merge" --> main
     main -- "merge : vX.Y.Z + latest" --> published(["GitHub Release + images"])
     main -- "PR de back-merge" --> dev
@@ -53,7 +53,7 @@ flowchart LR
 
 | Moment | Ce qui se passe |
 |---|---|
-| Pull request | Règles du git flow, messages de commit (Conventional Commits), qualité du type. Auto-merge : GitHub la merge tout seul dès que tout passe, sauf la pull request de release vers `main`, qui se merge à la main |
+| Pull request | Règles du git flow, messages de commit (Conventional Commits), qualité du type. Auto-merge : GitHub la merge tout seul dès que tout passe. Vers `main` (release et hotfix), il faut le secret `GITFLOW_TOKEN` |
 | Bouton **Run workflow** sur `dev` | Qualité, puis release candidate `vX.Y.Z-rc.1` : image Docker, paquet ou fichiers de l'application, pre-release GitHub, branche `release/vX.Y.Z` et sa pull request vers `main` |
 | Bouton sur `release/vX.Y.Z` ou `hotfix/*` | Qualité, puis release candidate suivante `vX.Y.Z-rc.N` |
 | Merge sur `main` | Qualité, puis version finale `vX.Y.Z` : image Docker `X.Y.Z` + `latest`, paquet ou fichiers de l'application, GitHub Release, pull request de back-merge `main` → `dev` mergée toute seule (auto-merge), puis envoi aux stores (Google Play, pub.dev, Chrome Web Store, addons.mozilla.org) dont les secrets existent |

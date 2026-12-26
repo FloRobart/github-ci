@@ -720,8 +720,10 @@ test_plan_pull_request_auto_merge() {
     assert_equals 'main → dev (back-merge)' "${enabled}" "$(plan_auto_merge 'main' 'dev')"
     assert_equals 'vers dev sans GITFLOW_TOKEN' "${enabled}" "$(HAS_GITFLOW_TOKEN=false plan_auto_merge 'feature/login' 'dev')"
     assert_equals 'hotfix/* → main' "${enabled}" "$(plan_auto_merge 'hotfix/crash' 'main')"
+    assert_equals 'release/vX.Y.Z → main' "${enabled}" "$(plan_auto_merge 'release/v1.2.0' 'main')"
 
-    assert_equals 'release/vX.Y.Z → main refusé' "${disabled}" "$(plan_auto_merge 'release/v1.2.0' 'main')"
+    assert_equals 'release/vX.Y.Z → main sans GITFLOW_TOKEN refusé' "${disabled}" "$(HAS_GITFLOW_TOKEN=false plan_auto_merge 'release/v1.2.0' 'main')"
+    assert_equals 'release/vX.Y.Z → main en brouillon refusé' "${disabled}" "$(IS_DRAFT=true plan_auto_merge 'release/v1.2.0' 'main')"
     assert_equals 'hotfix/* → main sans GITFLOW_TOKEN refusé' "${disabled}" "$(HAS_GITFLOW_TOKEN=false plan_auto_merge 'hotfix/crash' 'main')"
     assert_equals 'autre cible refusée' "${disabled}" "$(plan_auto_merge 'fix/typo' 'release/v1.2.0')"
     assert_equals 'brouillon refusé' "${disabled}" "$(IS_DRAFT=true plan_auto_merge 'feature/login' 'dev')"
