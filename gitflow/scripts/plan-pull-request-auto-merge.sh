@@ -6,8 +6,7 @@
 # environment.
 #
 #   Towards dev (feature/*, fix/*, dependabot/*, main…)  →  auto-merge
-#   hotfix/* → main                                       →  auto-merge, with GITFLOW_TOKEN only
-#   release/* → main                                      →  never: merged by hand
+#   release/*, hotfix/* → main                            →  auto-merge, with GITFLOW_TOKEN only
 #   Towards any other branch                              →  never
 #   Draft, or pull request of a fork                      →  never
 #
@@ -45,14 +44,8 @@ main() {
     esac
 }
 
-# Merging into main publishes a version, so it needs more care than merging into dev.
+# Merging into main publishes a version, so the merge must be able to start its workflow.
 plan_auto_merge_towards_main() {
-    # Its merge publishes the final version: the release candidates are tested first.
-    if [[ "${SOURCE_BRANCH}" == release/* ]]; then
-        refuse_auto_merge "Pull request de release : pas d'auto-merge. Son merge publie la version finale, à faire à la main une fois les release candidates validées."
-        return
-    fi
-
     # GitHub starts no workflow on a merge done through the default token of the Actions:
     # the version would never be published.
     if [ "${HAS_GITFLOW_TOKEN}" != true ]; then

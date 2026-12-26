@@ -102,6 +102,7 @@ jobs:
             - Un correctif se pousse directement sur cette branche.
             - Une nouvelle release candidate : onglet Actions → CI → **Run workflow** → branche `${{ inputs.new-release-branch }}`.
             - Le merge de cette pull request publie la version finale.
+            - Avec le secret `GITFLOW_TOKEN`, l'auto-merge est activé : GitHub la merge tout seul dès que les vérifications passent. Pour essayer la release candidate avant, la passer en brouillon (**Convert to draft**).
         run: |
           final_version_tag="${NEW_RELEASE_BRANCH#release/}"
           open-pull-request.sh "${NEW_RELEASE_BRANCH}" main "chore(release): ${final_version_tag}" "${PULL_REQUEST_BODY}"

@@ -224,7 +224,7 @@ Si `dev` existe déjà, y merger `main` puis pousser.
 6. ✅ Cocher **Allow auto-merge**.
 7. ✅ Cocher **Automatically delete head branches** (un peu plus bas).
 
-Pourquoi : le git flow compare les historiques de `main` et `dev`. Un squash ou un rebase crée de nouveaux commits et casse le calcul de version et le back-merge. **Allow auto-merge** laisse la CI activer l'auto-merge : les pull requests se mergent toutes seules dès que leurs vérifications passent, sauf celle de release (voir [gitflow/README.md → Auto-merge](gitflow/README.md#auto-merge)).
+Pourquoi : le git flow compare les historiques de `main` et `dev`. Un squash ou un rebase crée de nouveaux commits et casse le calcul de version et le back-merge. **Allow auto-merge** laisse la CI activer l'auto-merge : les pull requests se mergent toutes seules dès que leurs vérifications passent (voir [gitflow/README.md → Auto-merge](gitflow/README.md#auto-merge)).
 
 ### 4.2 Autoriser la CI à ouvrir des pull requests
 
@@ -261,7 +261,7 @@ Même page, en haut, dans la rubrique **Actions permissions** :
 
 Fortement recommandé. Sans lui, GitHub ne lance **aucune** vérification sur les pull requests ouvertes par la CI (release et back-merge) : elles restent bloquées sur « Waiting for status » et il faut les fermer puis les rouvrir à la main.
 
-Il sert aussi à l'auto-merge des pull requests de hotfix vers `main` : sans lui, elles se mergent à la main, car un merge fait au nom du jeton par défaut des Actions ne lancerait pas la publication de la version.
+Il sert aussi à l'auto-merge des pull requests de release et de hotfix vers `main` : sans lui, elles se mergent à la main, car un merge fait au nom du jeton par défaut des Actions ne lancerait pas la publication de la version.
 
 ### 5.1 Créer le token
 
@@ -519,7 +519,7 @@ git commit -am "docs: test the CI" && git push -u origin feature/test-ci
 
 ### 10.3 La version finale
 
-1. Merger la pull request de release dans `main`, à la main : elle n'a pas d'auto-merge.
+1. Attendre que GitHub merge tout seul la pull request de release dans `main`, une fois ses vérifications passées (auto-merge, avec `GITFLOW_TOKEN`). Pour essayer la release candidate avant, passer la pull request en brouillon (**Convert to draft**) dès son ouverture.
 2. Résultat attendu :
    - une release `vX.Y.Z` dans **Releases** ;
    - l'image / le paquet / les fichiers publiés ;
@@ -542,7 +542,7 @@ git commit -am "docs: test the CI" && git push -u origin feature/test-ci
 | « Installation impossible » / « Bibliothèques manquantes » (paquet Debian) | Il manque un paquet dans `Depends` de `DEBIAN/control`, ou un script `postinst` échoue : voir [debian/README.md → Le job qualité](debian/README.md#le-job-qualité). |
 | Job **Quality** en échec sur un script npm | Ajouter le script manquant dans `package.json` (étape 2). |
 | « main non mergée dans dev » | La PR de back-merge `main` → `dev` n'est pas encore mergée : attendre son auto-merge, ou corriger ce qui la bloque (conflit, vérification en échec). |
-| PR non mergée toute seule | Le job **Auto-merge** du run dit pourquoi : PR de release (à merger à la main), brouillon, fork, hotfix sans `GITFLOW_TOKEN` (étape 5). Avec l'avertissement « Auto-merge non activé » : cocher **Allow auto-merge** (étape 4.1), puis merger la PR à la main. |
+| PR non mergée toute seule | Le job **Auto-merge** du run dit pourquoi : brouillon, fork, release ou hotfix sans `GITFLOW_TOKEN` (étape 5). Avec l'avertissement « Auto-merge non activé » : cocher **Allow auto-merge** (étape 4.1), puis merger la PR à la main. |
 | La CI ne trouve pas `FloRobart/github-ci` | Dépôt Github-ci privé non partagé (étape 0.1). |
 | Un store ou Docker Hub est « ignoré » | Le secret correspondant manque ou est mal nommé (étape 6). |
 

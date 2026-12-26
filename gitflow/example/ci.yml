@@ -1,7 +1,6 @@
 # CI of a "gitflow only" project: the gitflow without build nor release.
 #
-#   Pull request           →  gitflow checks (branch flow, commit messages) + auto-merge,
-#                             except for the release pull request towards main
+#   Pull request           →  gitflow checks (branch flow, commit messages) + auto-merge
 #   Button (Run workflow)  →  on dev only: branch release/v1.0.0 and its pull request towards main
 #   Merge on main          →  back-merge pull request main → dev, with auto-merge
 #

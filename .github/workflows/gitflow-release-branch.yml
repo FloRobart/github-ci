@@ -74,6 +74,7 @@ jobs:
 
             - Un correctif se pousse directement sur cette branche.
             - Le merge de cette pull request amène `dev` sur `main`. Rien n'est publié : projet gitflow seul.
+            - Avec le secret `GITFLOW_TOKEN`, l'auto-merge est activé : GitHub la merge tout seul dès que les vérifications passent. Pour la garder ouverte, la passer en brouillon (**Convert to draft**).
         run: |
           final_version_tag="${RELEASE_BRANCH#release/}"
           open-pull-request.sh "${RELEASE_BRANCH}" main "chore(release): ${final_version_tag}" "${PULL_REQUEST_BODY}"
